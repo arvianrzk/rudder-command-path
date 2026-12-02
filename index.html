@@ -8,7 +8,7 @@
 <meta property="og:title" content="Rudder Command Path">
 <meta property="og:description" content="Interactive 3D simulation of a ro-ro ship steering gear, from bridge command to ship turn.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap">
 <style>
 /* Gaya diorama isometrik: krem hangat, air pastel, satu aksen merah, objek putih matte.
    Layout: panggung 3D penuh dengan judul besar di kiri, kartu putih di kanan, pil tahap di bawah. */
@@ -48,7 +48,7 @@ body{padding:0}
 .grid{display:contents}
 .wrap .vp{grid-column:1;grid-row:1/3;height:100%;border-radius:0;box-shadow:none}
 .topbar{grid-column:2;grid-row:1;flex-direction:column;align-items:flex-start;flex-wrap:nowrap;gap:10px;padding:16px 18px 12px;border-bottom:1px solid var(--line)}
-.panel{grid-column:2;grid-row:2;overflow-y:auto;overscroll-behavior:contain;padding:14px 18px 28px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.panel{grid-column:2;grid-row:1/3;overflow-y:auto;overscroll-behavior:contain;padding:14px 18px 28px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 }
 .vp{position:relative;height:clamp(480px,80vh,840px);border-radius:26px;overflow:hidden;background:var(--scene);box-shadow:var(--shadow);touch-action:none}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
@@ -121,7 +121,7 @@ select{font:500 13px var(--f-body);padding:8px 12px;border-radius:999px;border:0
 .ro div{background:var(--surface2);border-radius:14px;padding:8px 10px}
 .ro span{display:block;font:500 10px var(--f-mono);color:var(--muted);letter-spacing:.05em}
 .ro b{font:600 16px var(--f-mono);font-variant-numeric:tabular-nums}
-.ro b.hot{color:var(--red)}
+.ro b.errv{color:var(--red)}
 .explain h3{font:700 19px var(--f-display);letter-spacing:-.02em;margin:0 0 4px}
 .explain p{margin:6px 0 0;font-size:14px}
 .explain .k{font:500 12px var(--f-mono);color:var(--red);margin:0}
@@ -136,20 +136,255 @@ details.src a{color:var(--red)}
 [hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (prefers-reduced-motion:reduce){.tag,.hot,.hero,.hud-title{transition:none}}
+
+/* ---- gaya Duolingo: cerah, bulat, tombol 3D, maskot pemandu ---- */
+:root:root:root{
+  --f-display:"Nunito","Segoe UI",system-ui,sans-serif; --f-body:"Nunito","Segoe UI",system-ui,sans-serif; --f-mono:"Nunito","Segoe UI",system-ui,sans-serif;
+  --bg:#F6F6F6; --surface:#FFFFFF; --surface2:#F6F6F6; --ink:#1B2A44; --muted:#5E6B80; --line:#E1E4EA;
+  --red:#14284B; --red-soft:#E3F6EC; --blue:#1F4E8C; --blue-soft:#E8EDF6;
+  --ok:#2E9E6B; --bad:#E5484D; --scene:#C9ECFF; --grid:#FFFFFF; --hull:#8FA6C9; --water:#3FB8F5;
+  --shadow:none; color-scheme:light;
+  --green:#14284B; --green-d:#0A1630; --blue-d:#153B6E; --yel:#FF8A1F; --org:#FF8A1F; --org-d:#D96A00; --pur:#CE82FF; --redd:#EA2B2B;
+}
+html,body{font-family:var(--f-body)}
+body{font-weight:700;color:var(--ink);background:#F6F6F6}
+.brand{font:900 12px var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:var(--green)}
+.brand b{color:var(--yel)}
+.prog{flex:1 0 100%;height:16px;border-radius:99px;background:#E5E5E5;overflow:hidden;position:relative}
+.prog i{display:block;height:100%;width:4%;border-radius:99px;background:var(--green);transition:width .6s cubic-bezier(.3,1.2,.4,1);position:relative}
+.prog i::after{content:"";position:absolute;left:8px;right:8px;top:4px;height:4px;border-radius:99px;background:rgba(255,255,255,.35)}
+.box{background:#fff;border:2px solid var(--line);border-radius:20px;box-shadow:none;padding:16px 18px}
+.box h2{font:900 12px var(--f-body);letter-spacing:.1em;color:#AFAFAF}
+.btn,.pill{font:900 14px var(--f-body);letter-spacing:.07em;text-transform:uppercase;border:0;border-radius:16px;padding:12px 20px;background:var(--green);color:#fff;box-shadow:0 4px 0 var(--green-d);transition:transform .08s,box-shadow .08s,filter .15s}
+.btn:hover,.pill:hover{filter:brightness(1.06)}
+.btn:active,.pill:active{transform:translateY(4px);box-shadow:0 0 0 var(--green-d)}
+.pill.ghost,.btn.alt{background:#fff;color:var(--blue);box-shadow:0 4px 0 var(--line),inset 0 0 0 2px var(--line)}
+.pill.ghost:active,.btn.alt:active{box-shadow:0 0 0 var(--line),inset 0 0 0 2px var(--line)}
+.btn.bad{background:var(--bad);box-shadow:0 4px 0 #D33131}
+.cmd input{font:800 17px var(--f-body);padding:12px 16px;border-radius:16px;background:var(--surface2);box-shadow:none;border:2px solid var(--line);color:var(--ink)}
+.cmd input:focus-visible{outline:none;border-color:var(--blue);background:#fff}
+.chip{font:800 13px var(--f-body);border-radius:12px;padding:7px 12px;background:#fff;color:var(--ink);box-shadow:0 2px 0 var(--line),inset 0 0 0 2px var(--line)}
+.chip:hover{color:var(--blue);box-shadow:0 2px 0 var(--blue),inset 0 0 0 2px var(--blue)}
+.msg{font-weight:700} .msg.ok{color:var(--ok)} .msg.err{color:var(--bad)}
+select{font:800 13px var(--f-body);border-radius:12px;background:#fff;color:var(--ink);box-shadow:none;border:2px solid var(--line);padding:8px 12px}
+.seg{background:#fff;border-radius:14px;box-shadow:inset 0 0 0 2px var(--line)}
+.seg button{font:800 12.5px var(--f-body);color:#AFAFAF;padding:8px 13px}
+.seg button[aria-pressed="true"]{background:var(--blue-soft);color:var(--blue)}
+.tog{font-weight:800}
+.tog input{accent-color:var(--green)}
+.fs{border-radius:12px;background:#fff;color:#AFAFAF;font:900 13px var(--f-body);box-shadow:inset 0 0 0 2px var(--line);padding:7px 6px}
+.fs small{font:700 10px var(--f-body)}
+.fs.on{background:var(--blue);color:#fff;box-shadow:0 3px 0 var(--blue-d)}
+.fs.on.f4{background:var(--bad);box-shadow:0 3px 0 #D33131}
+#fsS3.on{background:#2E9E6B;box-shadow:0 3px 0 #1F7A52}
+.guard{font:700 13px/1.45 var(--f-body);color:var(--muted)}
+.ro div{background:var(--surface2);border:2px solid var(--line);border-radius:14px}
+.ro span{font:800 10px var(--f-body);letter-spacing:.08em;color:#AFAFAF}
+.ro b{font:900 17px var(--f-body);color:var(--ink)}
+.ro b.errv{color:var(--bad)}
+.explain h3{font:900 21px var(--f-display);letter-spacing:-.01em;color:var(--ink)}
+.explain .k{font:900 12px var(--f-body);letter-spacing:.1em;color:var(--blue)}
+.explain .live{background:var(--blue-soft);color:var(--blue-d);border-radius:14px;font:800 13px var(--f-body)}
+.log{font:700 12.5px/1.55 var(--f-body)}
+details.src summary{font:900 12px var(--f-body);letter-spacing:.08em}
+details.src a{color:var(--blue)}
+.topbar{border-bottom:2px solid var(--line)}
+.hud-title,.hud-hdg{background:#fff;border:2px solid var(--line);border-radius:16px;box-shadow:none}
+.hud-title small{color:var(--blue);font:900 11px var(--f-body)}
+.hud-title b{font:900 18px var(--f-display);color:var(--ink)}
+.hud-hdg{font:900 13px var(--f-body);color:var(--ink)}
+.hud-hdg svg{color:var(--ink)}
+.hero{background:linear-gradient(90deg,rgba(201,236,255,.96) 40%,rgba(201,236,255,0))}
+.hero h1{font:900 clamp(2.2rem,4.4vw,3.8rem)/1 var(--f-display);letter-spacing:-.025em;color:#3C3C3C}
+.hero p{color:#5A6B78;font-weight:700;font-size:16px}
+.tag,.hot span{background:var(--blue);color:#fff;font:900 12px/1 var(--f-body);box-shadow:0 3px 0 var(--blue-d);border-radius:12px}
+.hot i{color:var(--blue);background:#fff;box-shadow:0 3px 0 rgba(0,0,0,.12);font-weight:900}
+.hot:hover i{background:var(--blue);color:#fff}
+.st{background:#fff;color:#AFAFAF;border-radius:14px;box-shadow:0 3px 0 var(--line),inset 0 0 0 2px var(--line);padding:7px 13px}
+.st small{font:900 11px var(--f-body)} .st b{font:900 13px var(--f-body)}
+.st.done{background:var(--green);color:#fff;box-shadow:0 3px 0 var(--green-d)}
+.st[aria-current="step"]{background:var(--blue);color:#fff;box-shadow:0 3px 0 var(--blue-d)}
+.drawer{border:2px solid var(--line);box-shadow:none;border-radius:20px}
+.drawer h4{font:900 11px var(--f-body);color:#AFAFAF}
+.drawer button{font:800 13.5px var(--f-body)}
+.drawer button:hover{background:var(--blue-soft)} .drawer button.on{background:var(--blue);color:#fff}
+.cinfo{border:2px solid var(--line);box-shadow:none;border-radius:20px}
+.cinfo b{font:900 18px var(--f-display);color:var(--ink)}
+.cinfo p.t{font:800 12.5px var(--f-body);color:var(--blue)}
+.alarm{top:auto;bottom:74px;left:50%;right:auto;transform:translateX(-50%);width:min(560px,calc(100% - 28px));text-align:center;font:900 14px var(--f-body);border-radius:16px;box-shadow:0 4px 0 #D33131;background:var(--bad);color:#fff;z-index:9}
+.alarm.info{background:var(--blue);color:#fff;box-shadow:0 4px 0 var(--blue-d)}
+.alarm.good{background:#2E9E6B;color:#fff;box-shadow:0 4px 0 #1F7A52}
+@media(min-width:941px){.topbar{background:#fff;flex-direction:row;flex-wrap:wrap;align-items:center}.topbar .brand{flex:1 0 100%}.panel{background:#F6F6F6}}
+/* maskot */
+.mentor{display:flex;align-items:flex-end;gap:4px;margin:30px 0 10px}
+.bubble{position:relative;flex:1;min-width:0;background:var(--blue-soft);border:2px solid #CBD5E8;border-radius:18px;padding:12px 14px;font:800 14.5px/1.4 var(--f-body);color:#14284B;margin-bottom:46px}
+.bubble::before{content:"";position:absolute;left:-9px;bottom:20px;width:14px;height:14px;background:var(--blue-soft);border-left:2px solid #CBD5E8;border-bottom:2px solid #CBD5E8;transform:rotate(45deg)}
+.bubble.pop{animation:bpop .4s cubic-bezier(.3,1.6,.5,1)}
+.mentor.bad .bubble{background:#FFE5E5;border-color:#FFB8B8;color:#B42323}
+.mentor.bad .bubble::before{background:#FFE5E5;border-color:#FFB8B8}
+.mentor.good .bubble{background:var(--red-soft);border-color:#B7E88A;color:#3B7A00}
+.mentor.good .bubble::before{background:var(--red-soft);border-color:#B7E88A}
+.explain p.body{font:700 14.5px/1.55 var(--f-body);color:var(--ink);margin:4px 0 10px}
+.cps{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.cps h5{flex:1 0 100%;margin:0 0 2px;font:900 11px var(--f-body);letter-spacing:.1em;color:#AFAFAF;text-transform:uppercase}
+.cps .chip{cursor:pointer}
+.cps .chip.on{background:var(--blue-soft);color:var(--blue);box-shadow:0 2px 0 var(--blue),inset 0 0 0 2px var(--blue)}
+.stat{position:absolute;left:14px;top:74px;width:280px;z-index:5;padding:12px 14px;background:rgba(255,255,255,.96);border-radius:18px}
+.stat h2{margin:0 0 8px;font-size:11px;cursor:pointer;display:flex;justify-content:space-between}
+.stat h2::after{content:"–";font-size:15px;line-height:1;color:var(--blue)}
+.stat.min h2::after{content:"+"}
+.stat.min .guard,.stat.min .ro,.stat.min .row{display:none}
+.stat .fsm{gap:4px}
+.stat .fs{padding:5px 2px;font-size:12px}
+.stat .guard{margin:8px 0;font-size:12.5px;line-height:1.35}
+.stat .ro{gap:5px}
+.stat .ro div{padding:5px 8px;border-radius:11px}
+.stat .ro span{font-size:9px}
+.stat .ro b{font-size:14.5px}
+.stat .row{margin-top:8px}
+@media(min-width:701px){.hero{justify-content:flex-end;padding-bottom:84px}}
+@media(max-width:940px){.stat{position:static;width:auto}}
+@media(max-width:700px){.mc{height:140px}.bubble{font-size:13px;margin-bottom:30px}}
+
+.bubble.pop{animation:bpop .4s cubic-bezier(.3,1.6,.5,1)}
+.mc{width:auto;height:190px;display:flex;flex:0 0 auto;transform-origin:50% 100%;animation:bob 3.2s ease-in-out infinite}
+.mc img{height:100%;width:auto;display:block;filter:drop-shadow(0 6px 0 rgba(30,60,90,.12));user-select:none;-webkit-user-drag:none}
+.mc.pop{animation:mpop .5s cubic-bezier(.3,1.6,.5,1),bob 3.2s ease-in-out .5s infinite}
+.mc.s-panik{animation:shake .45s linear infinite}
+.mc.s-senang{animation:jump .7s ease-in-out 4}
+.fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:8}
+.fx i{position:absolute;width:10px;height:14px;border-radius:3px;animation:conf 1.3s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-7px) rotate(-1.2deg)}}
+@keyframes mpop{0%{transform:translateY(30px) scale(.7)}60%{transform:translateY(-8px) scale(1.06)}100%{transform:translateY(0) scale(1)}}
+@keyframes bpop{0%{transform:scale(.7);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes shake{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(-5px) rotate(-2deg)}75%{transform:translateX(5px) rotate(2deg)}}
+@keyframes jump{0%,100%{transform:translateY(0) scale(1,1)}20%{transform:translateY(0) scale(1.05,.94)}55%{transform:translateY(-26px) scale(.97,1.04)}}
+@keyframes conf{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(var(--rot));opacity:0}}
+@media (prefers-reduced-motion:reduce){.mc,.mc.pop,.mc.s-panik,.mc.s-senang,.bubble.pop,.fx i,.prog i{animation:none!important;transition:none!important}}
+
+/* ---- tata letak sesuai desain Figma (desktop) ---- */
+.hud-t{justify-content:flex-end}
+.cmdblk{margin-top:4px}
+.cmdblk h2{margin:6px 0 10px}
+.cmdblk .chips{display:none}
+.cmdblk .msg:empty{display:none}
+.explain h3{margin-top:14px}
+.mentor{align-items:flex-start;margin:6px 0 4px}
+.mc{height:240px}
+.bubble{margin-bottom:0;font-size:16px;margin-top:4px}
+.bubble::before{bottom:auto;top:46px}
+#bComp{display:none}
+.hero,.hud-title{display:none!important}
+@media(min-width:941px){
+  .stepper{display:none}
+  .vp>.topbar{position:absolute;left:22px;right:166px;top:20px;z-index:5;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px 14px;padding:0;border:0;background:none}
+  .vp>.topbar .brand{flex:0 0 auto}
+  .vp>.topbar .ctrls{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+  .vp>.topbar .prog{order:3;flex:1 0 100%;height:18px;margin-top:2px}
+  .vp>.topbar .seg,.vp>.topbar .tog{background:rgba(255,255,255,.96)}
+  .vp>.topbar .tog{padding:6px 10px;border-radius:12px}
+  .stat{left:22px;right:22px;bottom:26px;top:auto;width:auto;padding:0;background:none;border:0;border-radius:0;display:flex;flex-direction:column;gap:10px}
+  .stat h2{display:none}
+  .stat .fsm{flex-wrap:nowrap;gap:5px}
+  .stat{gap:4px}
+  .stat .fs{flex:0 0 auto;min-width:96px;height:28px;padding:0 14px;font-size:13px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:inset 0 0 0 2px var(--line)}
+  .stat .fs.on{box-shadow:0 2px 0 var(--blue-d)}
+  #fsS3.on.stx{box-shadow:0 2px 0 #1F7A52}
+  .stat .fs small{display:inline;margin:0;font-size:11px}
+  .stat .guard{display:none}
+  .stat .ro{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+  .stat .ro div{background:#fff;padding:7px 12px;border-radius:14px}
+  .stat .ro span{font-size:10px}
+  .stat .ro b{font-size:18px}
+  .stat .row:not([hidden]){position:absolute;right:0;top:0;margin:0;display:flex;gap:8px}
+  .alarm{top:122px;bottom:auto}
+  .drawer{top:122px;bottom:162px}
+  .cinfo{bottom:162px}
+}
+@media(max-width:700px){.mc{height:170px}}
+
+/* ---- splash, intro, tutorial Kapten Dono ---- */
+.help{width:38px;height:38px;border-radius:50%;border:0;background:#fff;color:var(--green);font:900 18px var(--f-body);box-shadow:inset 0 0 0 2px var(--line),0 3px 0 var(--line);cursor:pointer}
+.help:hover{color:var(--blue)}
+.ovl{position:fixed;inset:0;z-index:300;background:#F6F6F6;display:flex;align-items:center;justify-content:center;padding:20px;transition:opacity .5s}
+.ovl[hidden]{display:none}
+.ovl.out{opacity:0;pointer-events:none}
+.spl{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px}
+.spl h1{margin:6px 0 0;font:900 clamp(2.2rem,6vw,3.4rem)/1 var(--f-display);color:#14284B;letter-spacing:-.02em}
+.spl p{margin:0;font:800 15px var(--f-body);color:var(--muted);letter-spacing:.04em}
+.logoBox{width:132px;height:132px;animation:lpop .7s cubic-bezier(.3,1.5,.5,1) both}
+.logoBox svg{width:100%;height:100%;display:block;filter:drop-shadow(0 8px 0 rgba(20,40,75,.16))}
+.logoBox .wheel{transform-origin:60px 60px;animation:spinw 9s linear infinite}
+.logoBox.sm{width:64px;height:64px;animation:none}
+.ld{width:min(260px,60vw);height:12px;border-radius:99px;background:#E1E4EA;overflow:hidden;margin-top:16px}
+.ld i{display:block;height:100%;width:0;border-radius:99px;background:#14284B;animation:ldbar 1.7s ease-in-out forwards}
+@keyframes ldbar{0%{width:0}60%{width:70%}100%{width:100%}}
+@keyframes lpop{0%{transform:scale(.5) rotate(-12deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}
+@keyframes spinw{to{transform:rotate(360deg)}}
+.icard{width:min(560px,100%);background:#fff;border:2px solid var(--line);border-radius:26px;padding:22px 24px 24px;display:flex;flex-direction:column;gap:14px;box-shadow:0 6px 0 var(--line)}
+.ihead{display:flex;align-items:center;gap:12px}
+.ihead b{font:900 22px var(--f-display);color:#14284B}
+.ihead small{display:block;font:800 11px var(--f-body);letter-spacing:.1em;color:#A3ABB8;text-transform:uppercase}
+.imc{display:flex;align-items:flex-start;gap:6px}
+.imc img{height:230px;width:auto;flex:none;animation:bob 3.2s ease-in-out infinite}
+.imc .bubble{margin:6px 0 0;font-size:15.5px}
+.ifacts{display:flex;flex-wrap:wrap;gap:8px}
+.ifacts span{background:#F6F6F6;border:2px solid var(--line);border-radius:12px;padding:6px 12px;font:800 13px var(--f-body);color:#14284B}
+.inote{margin:0;font:700 12.5px/1.45 var(--f-body);color:var(--muted)}
+.ibtn{display:flex;gap:10px;flex-wrap:wrap}.ibtn .btn{flex:1 1 150px}
+#tut{position:fixed;inset:0;z-index:200}
+#tut[hidden]{display:none}
+.tshade{position:absolute;inset:0}
+.tspot{position:fixed;border-radius:18px;box-shadow:0 0 0 9999px rgba(15,28,52,.62);outline:3px solid #fff;transition:all .35s cubic-bezier(.3,1.1,.4,1);pointer-events:none}
+.tspot.none{box-shadow:0 0 0 9999px rgba(15,28,52,.62);outline:0;width:0!important;height:0!important}
+.tcard{position:fixed;width:min(470px,calc(100vw - 24px));background:#fff;border:2px solid var(--line);border-radius:22px;box-shadow:0 6px 0 var(--line),0 18px 50px rgba(0,0,0,.28);display:flex;gap:4px;padding:12px 16px 14px 8px;align-items:flex-start;transition:left .35s,top .35s}
+.tcard .tm{flex:0 0 auto}
+.tcard .tm img{height:150px;width:auto;display:block;animation:bob 3.2s ease-in-out infinite}
+.tb{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;padding-top:6px}
+.tcnt{font:900 11px var(--f-body);letter-spacing:.1em;color:#A3ABB8;text-transform:uppercase}
+.ttxt{margin:0;font:800 14.5px/1.45 var(--f-body);color:var(--ink)}
+.tbtn{display:flex;align-items:center;gap:8px;margin-top:6px;flex-wrap:wrap}
+.tbtn .btn{padding:9px 14px;font-size:12.5px}
+.lnk{background:none;border:0;font:800 12.5px var(--f-body);color:var(--muted);cursor:pointer;padding:6px 4px;text-decoration:underline}
+@media(max-width:560px){.imc img{height:150px}.tcard .tm img{height:96px}.logoBox{width:104px;height:104px}}
+@media (prefers-reduced-motion:reduce){.logoBox,.logoBox .wheel,.imc img,.tcard .tm img,.ld i,.tspot{animation:none!important;transition:none!important}.ld i{width:100%}}
+
+/* ---- aksen oranye: putih, biru, oranye ---- */
+.btn,.pill{background:var(--org);color:#fff;box-shadow:0 4px 0 var(--org-d)}
+.btn:active,.pill:active{box-shadow:0 0 0 var(--org-d)}
+.btn.alt,.pill.ghost{background:#fff;color:var(--blue);box-shadow:0 4px 0 var(--line),inset 0 0 0 2px var(--line)}
+.btn.alt:active,.pill.ghost:active{box-shadow:0 0 0 var(--line),inset 0 0 0 2px var(--line)}
+.prog i{background:var(--org)}
+.brand b,.brand::before{color:var(--org)}
+.hud-title small{color:var(--org-d)}
+.hot span{background:var(--org);box-shadow:0 3px 0 var(--org-d)}
+.tag{background:var(--org);box-shadow:0 3px 0 var(--org-d)}
+.help{color:var(--org-d);box-shadow:inset 0 0 0 2px var(--org),0 3px 0 var(--org-d)}
+.help:hover{color:var(--org)}
+.ld i{background:var(--org)}
+.tspot{outline-color:var(--org)}
+.cmdblk h2,.ihead small{color:var(--org-d)}
+.ifacts span{border-color:#FFD2A3;background:#FFF5EA}
+.live,.mentor .bubble{border-color:#FFD2A3}
+.ldot,.dot{background:var(--org)}
+.stat .fs.on:not(.f4):not(#fsS3){background:var(--blue);box-shadow:0 2px 0 var(--blue-d)}
+.ro b.errv{color:var(--org-d)}
 </style>
 
 <div class="wrap">
   <div class="topbar">
-    <div class="brand"><b>●</b> Simulasi steering gear · kapal RoRo</div>
+    <div class="prog" aria-hidden="true"><i id="progBar"></i></div>
+    <div class="brand"><b>●</b> Simulasi steering gear · kapal kontainer</div>
     <div class="ctrls">
       <button class="btn alt" id="bComp" type="button" aria-expanded="false" aria-controls="drawer">Komponen</button>
       <div class="seg" role="group" aria-label="Tampilan lambung"><button type="button" data-shell="auto" aria-pressed="true">Otomatis</button><button type="button" data-shell="solid" aria-pressed="false">Solid</button><button type="button" data-shell="ghost" aria-pressed="false">Tembus</button></div>
       <label class="tog"><input type="checkbox" id="tour" checked> Tur otomatis</label>
       <div class="seg" role="group" aria-label="Kecepatan simulasi">
+        <button type="button" data-spd="0.5" aria-pressed="false">×0,5</button>
         <button type="button" data-spd="1" aria-pressed="true">×1</button>
         <button type="button" data-spd="2" aria-pressed="false">×2</button>
-        <button type="button" data-spd="4" aria-pressed="false">×4</button>
       </div>
+      <button class="help" id="bHelp" type="button" aria-label="Buka tutorial Kapten Dono" title="Tutorial">?</button>
     </div>
   </div>
 
@@ -171,19 +406,39 @@ details.src a{color:var(--red)}
       <div class="cinfo" id="cinfo" hidden><button class="x" id="cx" type="button" aria-label="Tutup keterangan">×</button><small id="cG"></small><b id="cN"></b><p id="cF"></p><p class="t" id="cT"></p></div>
       <div class="tag" id="ctag"></div>
       <div class="alarm" id="alarm" role="alert"></div>
+    <div class="box stat" id="stat">
+      <h2>Kondisi kapal · Status FSM</h2>
+      <div class="fsm" id="fsm"></div>
+      <p class="guard" id="guard"></p>
+      <div class="ro">
+        <div><span>δc PERINTAH</span><b id="rCmd">0,0°</b></div>
+        <div><span>δ AKTUAL</span><b id="rRud">0,0°</b></div>
+        <div><span>e = δc − δ</span><b id="rErr">0,0°</b></div>
+        <div><span>LAJU RUDDER</span><b id="rRate">0,00°/s</b></div>
+        <div><span>LAJU PUTAR</span><b id="rRot">0,00°/s</b></div>
+        <div><span>MODE</span><b id="rMode">UTAMA</b></div>
+      </div>
+      <div class="row" id="faultRow" hidden>
+        <button class="btn bad" type="button" id="bAux">Aktifkan steering darurat</button>
+        <button class="btn alt" type="button" id="bReset">Reset</button>
+      </div>
+    </div>
+      <div class="fx" id="fx" aria-hidden="true"></div>
       <nav class="stepper" id="stepper" aria-label="Tahap perintah"></nav>
       <div class="nogl" id="nogl">Browser ini tidak bisa menampilkan WebGL. Coba Chrome atau Edge versi terbaru.</div>
     </section>
 
     <aside class="panel">
-      <div class="box">
-        <h2>Perintah di anjungan</h2>
+      <div class="box" id="exBox">
+        <div id="exTop"></div>
+        <div class="cmdblk">
+          <h2>Beri perintah Kapten Dono</h2>
         <form class="cmd" id="cmdForm" autocomplete="off">
-          <input id="cmdIn" aria-label="Perintah kemudi" value="starboard 20" spellcheck="false">
+          <input id="cmdIn" aria-label="Perintah kemudi" value="starboard 20" placeholder="mis. stbd 20, port 15, midships" spellcheck="false">
           <button class="btn" type="submit">Kirim</button>
         </form>
         <div class="chips" id="chips"></div>
-        <p class="msg" id="cmdMsg">Format: sisi + sudut, misalnya <b>stbd 20</b>, <b>port 15</b>, <b>hard a-starboard</b>, <b>midships</b>.</p>
+        <p class="msg" id="cmdMsg"></p>
         <div class="row">
           <label for="scn" style="font-size:13px;color:var(--muted)">Skenario</label>
           <select id="scn">
@@ -192,55 +447,52 @@ details.src a{color:var(--red)}
             <option value="bypass">Katup bypass terbuka (kasus Puccini)</option>
           </select>
         </div>
-      </div>
-
-      <div class="box">
-        <h2>Status FSM</h2>
-        <div class="fsm" id="fsm"></div>
-        <p class="guard" id="guard"></p>
-        <div class="ro">
-          <div><span>δc PERINTAH</span><b id="rCmd">0,0°</b></div>
-          <div><span>δ AKTUAL</span><b id="rRud">0,0°</b></div>
-          <div><span>e = δc − δ</span><b id="rErr">0,0°</b></div>
-          <div><span>LAJU RUDDER</span><b id="rRate">0,00°/s</b></div>
-          <div><span>LAJU PUTAR</span><b id="rRot">0,00°/s</b></div>
-          <div><span>MODE</span><b id="rMode">UTAMA</b></div>
         </div>
-        <div class="row" id="faultRow" hidden>
-          <button class="btn bad" type="button" id="bAux">Aktifkan steering darurat</button>
-          <button class="btn alt" type="button" id="bReset">Reset</button>
-        </div>
+        <div class="explain" id="explain" aria-live="polite"></div>
       </div>
-
-      <div class="box explain" id="explain" aria-live="polite"></div>
 
       <div class="box">
         <h2>Catatan kejadian</h2>
         <ul class="log" id="log"></ul>
       </div>
-
-      <div class="box">
-        <details class="src">
-          <summary>Sumber dan batas model</summary>
-          <p style="margin:8px 0 0">Proporsi lambung mengikuti kapal RoRo Wagenborg O-class: panjang 158,84 m, lebar 25,6 m, tinggi 16,3 m, sarat 9,0 m, satu baling-baling CPP, bow thruster, dan ramp buritan selebar 12 m (Wagenborg, n.d.). Letak akomodasi di buritan dan rudder tunggal adalah asumsi model karena tidak tercantum pada sumber. Satu satuan model = 1,6 m. Laju rudder utama diasumsikan sama dengan batas minimum SOLAS II-1/29: 35° ke 30° sisi lawan dalam 28 detik (sekitar 2,3°/s). Steering darurat: 15° ke 15° sisi lawan dalam 60 detik (0,5°/s) (Indian Register of Shipping, 2014). Belok kapal memakai model orde satu yang disederhanakan, bukan hidrodinamika penuh. Bentuk komponen adalah skema, bukan gambar kerja.</p>
-          <ul>
-            <li>ATSB. (2025). <i>Loss of steering control and collision with navigation beacon, CMA CGM Puccini, Melbourne, 25 May 2023</i> (MO-2023-002). Australian Transport Safety Bureau. <a href="https://www.atsb.gov.au/sites/default/files/2025-02/MO-2023-002-FINAL.pdf" target="_blank" rel="noopener">Laporan</a></li>
-            <li>Indian Register of Shipping. (2014). <i>Technical Circular No. 022/2014: Early implementation of the amendments to SOLAS regulation II-1/29</i>. <a href="https://www.irclass.org/media/1585/early-implementation-of-the-amendments-to-solas-regulation-ii-i29.pdf" target="_blank" rel="noopener">Dokumen</a></li>
-            <li>Wagenborg. (n.d.). <i>O-class</i>. Wagenborg Shipping. <a href="https://wagenborg.com/fleetlist/o-class" target="_blank" rel="noopener">Halaman</a></li>
-            <li>Wärtsilä. (n.d.). <i>Ro-ro</i>. Wärtsilä Encyclopedia of Marine and Energy Technology. <a href="https://www.wartsila.com/encyclopedia/term/ro-ro" target="_blank" rel="noopener">Halaman</a></li>
-            <li>Wärtsilä. (n.d.). <i>Steering gear</i>. Wärtsilä Encyclopedia of Marine and Energy Technology. <a href="https://www.wartsila.com/encyclopedia/term/steering-gear" target="_blank" rel="noopener">Halaman</a></li>
-          </ul>
-        </details>
-      </div>
     </aside>
   </div>
 </div>
 
+
+<div id="tut" hidden role="dialog" aria-label="Tutorial Kapten Dono">
+  <div class="tshade"></div><div class="tspot" id="tSpot"></div>
+  <div class="tcard" id="tCard"><div class="tm"><img id="tImg" alt="Kapten Dono" src="./mascot/nahkoda-01-sapa.png"></div>
+    <div class="tb"><div class="tcnt" id="tCnt"></div><p class="ttxt" id="tTxt"></p>
+      <div class="tbtn"><button class="lnk" id="tSkip" type="button">Lewati</button><span style="flex:1"></span><button class="btn alt" id="tPrev" type="button">Kembali</button><button class="btn" id="tNext" type="button">Lanjut</button></div>
+      <div class="tbtn" id="tDemoRow" hidden><button class="btn" id="tDemo" type="button" style="flex:1">Coba kirim stbd 20</button></div></div></div>
+</div>
+<div id="intro" class="ovl" hidden role="dialog" aria-label="Selamat datang">
+  <div class="icard">
+    <div class="ihead"><div class="logoBox sm"></div><div><small>Selamat datang</small><b>Kapten Dono</b></div></div>
+    <div class="imc"><img src="./mascot/nahkoda-01-sapa.png" alt="Kapten Dono menyapa"><div class="bubble">Ahoy! Aku Kapten Dono. Ayo ikuti satu perintah kemudi dari anjungan sampai kapal berbelok. Mau kuajak keliling dulu?</div></div>
+    <div class="ifacts"><span>8 tahap</span><span>5 status FSM (S0–S4)</span><span>3 skenario</span></div>
+    <p class="inote">FSM (finite state machine) = mesin keadaan: sistem yang selalu berada di satu keadaan tetap, misalnya siaga, bergerak, atau gangguan, dan berpindah hanya karena kejadian tertentu.</p>
+    <div class="ibtn"><button class="btn" id="iStart" type="button">Mulai tutorial</button><button class="btn alt" id="iSkip" type="button">Lewati</button></div>
+  </div>
+</div>
+<div id="splash" class="ovl" role="status" aria-label="Memuat Kapten Dono">
+  <div class="spl"><div class="logoBox"></div><h1>Kapten Dono</h1><p>Simulator mekanisme kemudi kapal</p><div class="ld"><i></i></div></div>
+</div>
 <script src="./three.min.js"></script>
 <script src="./gsap.min.js"></script>
 <script>
 (function(){
 "use strict";
+/* ---------- realisme: konversi warna sRGB ke linear + shader langit dan laut ---------- */
+(function(){var sh=THREE.Color.prototype.setHex;THREE.Color.prototype.setHex=function(h){sh.call(this,h);return this.convertSRGBToLinear()}})();
+var SUND=new THREE.Vector3(0.74,0.34,0.12).normalize();
+var SKY_FN=[
+"uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSunCol; uniform vec3 uSun;",
+"vec3 skyCol(vec3 d){float t=clamp(d.y,0.0,1.0);vec3 c=mix(uHorizon,uZenith,pow(t,0.5));",
+" float sd=max(dot(d,uSun),0.0);if(d.y<0.0)c=mix(uHorizon,vec3(0.012,0.07,0.13),smoothstep(0.0,-0.22,d.y));c+=uSunCol*(pow(sd,6.0)*0.22+pow(sd,90.0)*0.6+pow(sd,1800.0)*14.0);return c;}"
+].join("\n");
+function skyUniforms(){return {uZenith:{value:new THREE.Color(0x0e4c9a)},uHorizon:{value:new THREE.Color(0xb4d0e0)},uSunCol:{value:new THREE.Color(0xfff0d6)},uSun:{value:SUND.clone()}}}
 var D2R=Math.PI/180;
 function $(s){return document.querySelector(s)}
 function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
@@ -248,6 +500,7 @@ function fmt(v,d){d=(d===undefined?1:d);if(d===0)return String(Math.round(v));va
 function lerp(a,b,t){return a+(b-a)*t}
 
 /* ---------- data tahap ---------- */
+var STAGE_COMP={1:["helm","rai","wheelhouse"],2:["ctl","xmit","cableSig"],3:["starter","cablePwr","pump1","pump2"],4:["pump1","pump2","tank","valve","pipes"],5:["ram"],6:["xhead","tiller","stock","bearing"],7:["blade","stock"],8:["hull","blade","prop"]};
 var STAGES=[
  {id:0,k:"GAMBARAN UMUM",n:"Gambaran umum",t:"Potongan buritan kapal dengan seluruh komponen. Kirim perintah, lalu kamera mengikuti jalurnya.",live:function(){return "Kapal melaju lurus. Rudder di midships (0°)."}},
  {id:1,k:"BRIDGE",n:"Bridge",t:"Perwira jaga memberi perintah, misalnya \"starboard twenty\". Helm menghasilkan sudut perintah δc. Rudder angle indicator di anjungan menampilkan sudut aktual δ.",live:function(){return "δc = "+sgn(S.cmd)+"  ·  δ = "+sgn(S.rud)}},
@@ -309,10 +562,10 @@ function parseCmd(raw){
 
 function submitCmd(){
   var msg=$("#cmdMsg"), p=parseCmd($("#cmdIn").value);
-  if(p.err){msg.className="msg err";msg.textContent=p.err;return}
+  if(p.err){msg.className="msg err";msg.textContent=p.err;shout("pikir",p.err,3800);return}
   var lim=S.mode==="aux"?15:35;
-  if(S.fsm==="S4"){msg.className="msg err";msg.textContent="Sistem dalam gangguan (S4). Reset atau aktifkan steering darurat dulu.";log("<b>Ditolak</b>: sistem S4");return}
-  if(Math.abs(p.v)>lim){msg.className="msg err";msg.textContent="Ditolak: "+fmt(Math.abs(p.v),0)+"° melebihi batas mekanis "+lim+"° ("+(S.mode==="aux"?"steering darurat":"limit switch main gear")+").";log("<b>Ditolak</b>: "+p.label+" di luar ±"+lim+"°");return}
+  if(S.fsm==="S4"){msg.className="msg err";msg.textContent="Sistem dalam gangguan (S4). Reset atau aktifkan steering darurat dulu.";shout("panik","Sistem sedang gangguan (S4). Tekan Reset atau aktifkan steering darurat dulu!",4500);log("<b>Ditolak</b>: sistem S4");return}
+  if(Math.abs(p.v)>lim){msg.className="msg err";msg.textContent="Ditolak: "+fmt(Math.abs(p.v),0)+"° melebihi batas mekanis "+lim+"° ("+(S.mode==="aux"?"steering darurat":"limit switch main gear")+").";log("<b>Ditolak</b>: "+p.label+" di luar ±"+lim+"°");shout("panik","Ups! "+fmt(Math.abs(p.v),0)+"° melebihi batas mekanis "+lim+"°. Coba sudut yang lebih kecil.",4500);return}
   msg.className="msg ok";msg.textContent="Perintah dipakai: "+p.label+"  →  δc = "+sgn(p.v);
   issue(p.v,p.label);
 }
@@ -332,10 +585,10 @@ function issue(v,label){
 /* ---------- three.js ---------- */
 var sun,renderer,scene,camera,ship,ocean,wake,wakeGeo,wakePts=[],stockG,rams={},pumps=[],needle,wheel,gaugeNeedle,arrows={},led={},bypassHandle,pipes={},labels=[],stageMats={},edgeMats=[];
 var pulses=[],glOK=true;
-var cam={px:-225,py:275,pz:249,lx:12,ly:-1,lz:0,mix:0,fov:14,ox:(window.innerWidth>940?-0.09:0)};
+var cam={px:-112,py:38,pz:132,lx:14,ly:-5,lz:0,mix:0,fov:30,ox:0};
 var orbit={yaw:0,pitch:0,zoom:1};
 var CAMS=[
- {px:-225,py:275,pz:249,lx:12,ly:-1,lz:0,mix:0,fov:14},
+ {px:-112,py:38,pz:132,lx:14,ly:-5,lz:0,mix:0,fov:30},
  {px:-20.5,py:12.6,pz:4.8,lx:-12.8,ly:10.2,lz:0,mix:0,fov:40},
  {px:-14.5,py:4.5,pz:-34,lx:-15,ly:4.2,lz:0,mix:0,fov:40},
  {px:-12.5,py:4.6,pz:8.5,lx:-17,ly:-2.2,lz:0.6,mix:0,fov:40},
@@ -343,7 +596,7 @@ var CAMS=[
  {px:-13.5,py:4.2,pz:7.8,lx:-20.3,ly:-1.7,lz:0.3,mix:0,fov:40},
  {px:-17.5,py:3.4,pz:7.2,lx:-23,ly:-2.6,lz:0,mix:0,fov:40},
  {px:-31.5,py:-4.6,pz:9,lx:-24.3,ly:-6,lz:0,mix:0,fov:40},
- {px:-165,py:232,pz:-176,lx:14,ly:0,lz:6,mix:1,fov:14}
+ {px:-120,py:46,pz:-128,lx:14,ly:0,lz:6,mix:1,fov:30}
 ];
 
 function setupGL(){
@@ -351,13 +604,14 @@ function setupGL(){
   try{renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true})}catch(e){glOK=false;$("#nogl").style.display="flex";return}
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
   scene=new THREE.Scene();
-  camera=new THREE.PerspectiveCamera(36,1,0.5,2200);
+  camera=new THREE.PerspectiveCamera(36,1,0.5,6000);
+  renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.9;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  scene.add(new THREE.HemisphereLight(0xffffff,0xd8d2c8,0.88));
-  sun=new THREE.DirectionalLight(0xffffff,0.82);sun.position.set(-70,130,90);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+  scene.add(new THREE.HemisphereLight(0xcfe3f5,0x1d3a50,0.55));
+  sun=new THREE.DirectionalLight(0xfff0d8,2.1);sun.position.set(SUND.x*140,SUND.y*140,SUND.z*140);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
   var sc=sun.shadow.camera;sc.left=-95;sc.right=95;sc.top=95;sc.bottom=-95;sc.near=10;sc.far=420;sun.shadow.bias=-0.0004;scene.add(sun);scene.add(sun.target);
   ship=new THREE.Group();scene.add(ship);
-  buildShip();buildOcean();
+  buildShip();buildOcean();buildSky();buildMountains();tuneMaterials();
   hullSolid.castShadow=true;cargoW.castShadow=true;accGroup.traverse(function(o){if(o.isMesh)o.castShadow=true});
   applyTheme();
   resize();
@@ -404,7 +658,7 @@ function plainMat(color,op){return new THREE.MeshStandardMaterial({color:color,r
 function A(geo,color,x,y,z,parent){var m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:color,roughness:0.9,metalness:0,transparent:true,opacity:1}));m.position.set(x,y,z);(parent||accGroup).add(m);accMats.push(m.material);return m}
 
 function buildHull(){
-  var NAVY=new THREE.Color(0xe4372b),RED=new THREE.Color(0x8f2019),pos=[],col=[],idx=[],N=13,i,k;
+  var NAVY=new THREE.Color(0x16294D),RED=new THREE.Color(0xE8731A),pos=[],col=[],idx=[],N=13,i,k;
   XS.forEach(function(x){ringPts(x).forEach(function(r){pos.push(r[0],r[1],r[2]);var c=r[3]?RED:NAVY;col.push(c.r,c.g,c.b)})});
   for(i=0;i<XS.length-1;i++)for(k=0;k<N-1;k++){var a=i*N+k,b=a+1,c=(i+1)*N+k+1,d=(i+1)*N+k;idx.push(a,b,c,a,c,d)}
   var t0=pos.length/3,r0=ringPts(XS[0]);
@@ -432,7 +686,7 @@ function buildHull(){
 }
 
 function buildCargo(){
-  var lanes=[-6.3,-4.5,-2.7,-0.9,0.9,2.7,4.5,6.3],pal=[0xffffff,0xece9e2,0xcfcbc2,0xe4372b,0xf5cbc6,0x8a867e];
+  var lanes=[-6.3,-4.5,-2.7,-0.9,0.9,2.7,4.5,6.3],pal=[0xffffff,0xf1f1f1,0x1F3A6B,0x2C4F8F,0xdfe5ee,0xF28C28,0xFFB066,0x9DB7DE];
   function mk(y,x0,n){var items=[],i;for(i=0;i<n;i++){var x=x0+i*9.4;lanes.forEach(function(z){if(Math.abs(z)+0.9>hb(x+4.1)-0.6)return;items.push([x,y,z])})}
     var m=new THREE.InstancedMesh(new THREE.BoxGeometry(8.2,2.3,1.5),new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0.92,roughness:0.6}),items.length),mx=new THREE.Matrix4(),c=new THREE.Color();
     items.forEach(function(it,k){mx.setPosition(it[0],it[1],it[2]);m.setMatrixAt(k,mx);c.set(pal[(k*7+Math.floor(k/3))%pal.length]);m.setColorAt(k,c)});
@@ -576,28 +830,84 @@ function buildCargoLast(){}
 function tube(c,color,stage){var m=new THREE.Mesh(new THREE.TubeGeometry(c,30,0.06,6,false),M(color,stage,0.9));ship.add(m);return m}
 function addLabel(stage,text,x,y,z){var el=document.createElement("div");el.className="tag";el.textContent=text;$("#tags").appendChild(el);labels.push({stage:stage,el:el,p:new THREE.Vector3(x,y,z)})}
 
+var wasUnder=false,fogAir,fogSea,sky,mount=[],seaMat,skyMat,envTex;
+function buildSky(){
+  skyMat=new THREE.ShaderMaterial({uniforms:skyUniforms(),side:THREE.BackSide,depthWrite:false,fog:false,
+    vertexShader:"varying vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.0);}",
+    fragmentShader:SKY_FN+"\nvarying vec3 vP;void main(){vec3 d=normalize(vP-cameraPosition);gl_FragColor=vec4(skyCol(d),1.0);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}"});
+  sky=new THREE.Mesh(new THREE.SphereGeometry(4500,32,16),skyMat);sky.renderOrder=-10;sky.frustumCulled=false;scene.add(sky);
+  try{var pm=new THREE.PMREMGenerator(renderer),es=new THREE.Scene(),em=new THREE.Mesh(new THREE.SphereGeometry(100,32,16),skyMat);es.add(em);envTex=pm.fromScene(es,0.02).texture;scene.environment=envTex}catch(e){}
+}
+function buildMountains(){
+  var layers=[{r:1500,h:170,c:0x3f6485,s:1.3,a:0.9},{r:2050,h:260,c:0x5f86a3,s:4.1,a:1.0},{r:2700,h:340,c:0x86a9bf,s:7.7,a:1.0}];
+  var haze=new THREE.Color(0xb4d0e0);
+  layers.forEach(function(L){
+    var seg=420,g=new THREE.CylinderGeometry(L.r,L.r,L.h,seg,1,true),pos=g.attributes.position,col=[],top=new THREE.Color(L.c),i;
+    for(i=0;i<pos.count;i++){
+      var x=pos.getX(i),z=pos.getZ(i),y=pos.getY(i),th=Math.atan2(z,x);
+      if(y>0){
+        var env=0.25+0.75*Math.pow(Math.max(0,Math.cos(th+0.9)),1.2); /* tinggi di arah depan kamera */
+        var n=(Math.sin(3*th+L.s)*0.5+0.5)*0.5+(Math.sin(7*th+2*L.s)*0.5+0.5)*0.3+(Math.sin(19*th+3*L.s)*0.5+0.5)*0.15+Math.sin(43*th+L.s)*0.05;
+        pos.setY(i,L.h*0.5*0.0+ (-8)+L.h*Math.max(0.05,n)*env*L.a);col.push(top.r,top.g,top.b);
+      }else{pos.setY(i,-60);col.push(haze.r,haze.g,haze.b)}
+    }
+    g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+    var m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:true}));m.frustumCulled=false;m.position.y=WL;scene.add(m);mount.push(m);
+  });
+}
+function tuneMaterials(){
+  ship.traverse(function(o){var m=o.material;if(m&&m.isMeshStandardMaterial){if(m.roughness>0.85)m.roughness=0.5;m.envMapIntensity=0.9}});
+  if(hullSolid){hullSolid.material.roughness=0.3;hullSolid.material.metalness=0.15;hullSolid.material.envMapIntensity=1.1}
+}
+
 function buildOcean(){
   ocean=new THREE.Group();scene.add(ocean);
-  var w=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshBasicMaterial({color:0xcfe5ec,transparent:true,opacity:0.66,depthWrite:false}));w.rotation.x=-Math.PI/2;ocean.add(w);ocean.userData.water=w;
-  var gh=new THREE.GridHelper(900,90,0x9db3c9,0x9db3c9);gh.material.transparent=true;gh.material.opacity=0.5;ocean.add(gh);ocean.userData.grid=gh;
-  var sp=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.ShadowMaterial({opacity:0.2}));sp.rotation.x=-Math.PI/2;sp.position.y=0.06;sp.receiveShadow=true;ocean.add(sp);
+  var w=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshBasicMaterial({color:0xcfe5ec,transparent:true,opacity:0.66,depthWrite:false}));w.rotation.x=-Math.PI/2;ocean.add(w);ocean.userData.water=w;w.visible=false;
+  var gh=new THREE.GridHelper(900,90,0x9db3c9,0x9db3c9);gh.material.transparent=true;gh.material.opacity=0.5;ocean.add(gh);ocean.userData.grid=gh;gh.visible=false;
+  var sp=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.ShadowMaterial({opacity:0.13}));sp.rotation.x=-Math.PI/2;sp.position.y=0.5;sp.receiveShadow=true;ocean.add(sp);
   ocean.position.y=WL;
+  seaMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,fog:false,
+    uniforms:Object.assign(skyUniforms(),{uTime:{value:0},uDeep:{value:new THREE.Color(0x021c34)},uShallow:{value:new THREE.Color(0x0b6f92)}}),
+    vertexShader:[
+    "uniform float uTime;varying vec3 vW;",
+    "float hgt(vec2 p){float t=uTime;return 0.14*sin(dot(p,vec2(0.98,0.2))*0.045+t*0.9)+0.09*sin(dot(p,vec2(0.6,0.8))*0.07+t*1.1)+0.05*sin(dot(p,vec2(-0.5,0.85))*0.11+t*1.4);}",
+    "void main(){vec4 w=modelMatrix*vec4(position,1.0);w.y+=hgt(w.xz);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}"].join("\n"),
+    fragmentShader:SKY_FN+[
+    "\nuniform float uTime;uniform vec3 uDeep;uniform vec3 uShallow;varying vec3 vW;",
+    "vec2 grad(vec2 p){float t=uTime;vec2 g=vec2(0.0);",
+    " g+=vec2(0.98,0.2)*0.14*0.045*cos(dot(p,vec2(0.98,0.2))*0.045+t*0.9);",
+    " g+=vec2(0.6,0.8)*0.09*0.07*cos(dot(p,vec2(0.6,0.8))*0.07+t*1.1);",
+    " g+=vec2(-0.5,0.85)*0.05*0.11*cos(dot(p,vec2(-0.5,0.85))*0.11+t*1.4);",
+    " g+=vec2(0.9,-0.4)*0.025*0.19*cos(dot(p,vec2(0.9,-0.4))*0.19+t*1.8);",
+    " g+=vec2(-0.2,-1.0)*0.014*0.33*cos(dot(p,vec2(-0.2,-1.0))*0.33+t*2.2);",
+    " g+=vec2(0.7,0.7)*0.008*0.8*cos(dot(p,vec2(0.7,0.7))*0.8+t*2.9);",
+    " g+=vec2(-0.9,0.3)*0.006*1.3*cos(dot(p,vec2(-0.9,0.3))*1.3+t*3.4);return g;}",
+    "void main(){vec3 V=normalize(cameraPosition-vW);float dist=length(cameraPosition-vW);",
+    " if(!gl_FrontFacing){gl_FragColor=vec4(mix(uDeep,uShallow,0.35),0.92);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n return;}",
+    " vec2 g=grad(vW.xz)*(1.0/(1.0+dist*0.0025));vec3 N=normalize(vec3(-g.x*3.0,1.0,-g.y*3.0));",
+    " float nv=max(dot(N,V),0.0);float fres=0.02+0.98*pow(1.0-nv,5.0);",
+    " vec3 R=reflect(-V,N);R.y=abs(R.y);",
+    " vec3 body=mix(uDeep,uShallow,pow(nv,2.2));",
+    " vec3 col=mix(body,skyCol(R),clamp(fres*1.15,0.0,1.0));",
+    " float sd=max(dot(R,uSun),0.0);col+=uSunCol*(pow(sd,700.0)*9.0+pow(sd,60.0)*0.35);",
+    " float f=1.0-exp(-pow(dist*0.00042,1.35));col=mix(col,uHorizon,clamp(f,0.0,1.0));",
+    " float a=clamp(mix(0.62,0.98,fres)+f,0.0,1.0);",
+    " gl_FragColor=vec4(col,a);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}"].join("\n")});
+  var sea=new THREE.Mesh(new THREE.PlaneGeometry(3600,3600,180,180),seaMat);sea.rotation.x=-Math.PI/2;sea.frustumCulled=false;sea.renderOrder=-1;ocean.add(sea);
+
   wakeGeo=new THREE.BufferGeometry();var arr=new Float32Array(600*3);wakeGeo.setAttribute("position",new THREE.BufferAttribute(arr,3));wakeGeo.setDrawRange(0,0);
-  wake=new THREE.Line(wakeGeo,new THREE.LineBasicMaterial({color:0xe4372b}));wake.frustumCulled=false;scene.add(wake);
+  wake=new THREE.Line(wakeGeo,new THREE.LineBasicMaterial({color:0xdff4ff,transparent:true,opacity:0.7}));wake.frustumCulled=false;scene.add(wake);
 }
 
 function applyTheme(){
   if(!glOK)return;
   var bg=css("--scene"),hull=css("--hull"),grid=css("--grid");
-  scene.background=new THREE.Color(bg);
   hullGhost.material.color.set(hull);
   edgeMats.forEach(function(m){m.color.set(hull)});
-  ocean.userData.grid.material.color.set(grid);
-  ocean.userData.water.material.color.set(css("--water"));
   var dark=matchMedia("(prefers-color-scheme: dark)").matches;var dt=document.documentElement.dataset.theme;
   if(dt)dark=dt==="dark";
   ocean.userData.grid.material.opacity=dark?0.5:0.4;
-  scene.fog=new THREE.Fog(new THREE.Color(bg),700,1900);
+  fogAir=new THREE.Fog(new THREE.Color(0xb4d0e0),500,3400);fogSea=new THREE.FogExp2(new THREE.Color(0x06324a),0.016);scene.fog=fogAir;renderer.setClearColor(new THREE.Color(0xb4d0e0),1);
 }
 
 function resize(){
@@ -709,7 +1019,7 @@ function selectComp(id){
 }
 function updateHero(){
   var h=(S.stage===0&&!selId);$("#hero").classList.toggle("off",!h);$("#hudT").classList.toggle("off",h);
-  gsap.to(cam,{duration:1,ease:"power2.inOut",ox:(h&&window.innerWidth>940)?-0.09:0});
+  gsap.to(cam,{duration:1,ease:"power2.inOut",ox:0});
 }
 var HOT=[["wheelhouse","Anjungan",[-12,10.6,7],1],["funnel","Cerobong",[-19.8,14.9,-1.5],1],["sternRamp","Ramp buritan",[-26.3,1.8,0],1],["cargo","Muatan beroda",[34,4.4,0],1],["windlass","Windlass",[66,3.6,0],1],["tiller","Steering gear",[-22,-1.7,0],1],["prop","Baling-baling",[-20.7,-5,0],0],["thruster","Bow thruster",[61,-5,0],0]],hots=[];
 function buildHotspots(){HOT.forEach(function(h){var b=document.createElement("button");b.type="button";b.className="hot";b.innerHTML="<i>+</i><span>"+h[1]+"</span>";
@@ -763,8 +1073,14 @@ function firePulse(key,slot,color){
 function bridgeTurn(v){if(!wheel)return;gsap.to(wheel.rotation,{duration:1.4,x:v*5*D2R,ease:"power2.inOut"})}
 
 function renderExplain(){
-  var st=STAGES[S.stage],ex=$("#explain");
-  ex.innerHTML="<h2>Yang terjadi di tahap ini</h2><p class='k'>"+(S.stage?("TAHAP "+S.stage+" / 8 · "+st.k):"GAMBARAN UMUM")+"</p><h3>"+st.n+"</h3><p>"+st.t+"</p><div class='live' id='live'></div><div class='nav2'><button class='btn alt' type='button' id='bPrev'>Sebelumnya</button><button class='btn alt' type='button' id='bNext'>Berikutnya</button></div>";
+  var st=STAGES[S.stage],ex=$("#explain"),top=$("#exTop");
+  var ids=STAGE_COMP[S.stage]||[],cp="";
+  if(ids.length){cp="<div class='cps'><h5>Komponen di tahap ini</h5>"+ids.map(function(i){return "<button class='chip' type='button' data-c='"+i+"'>"+CAT[i].n.replace(/ \(.*\)/,"")+"</button>"}).join("")+"</div>"}
+  else cp="<div class='cps'><h5>Komponen</h5><span class='guard'>Klik bagian kapal di tampilan 3D untuk melihat keterangannya.</span></div>";
+  top.innerHTML="<h2>"+(S.stage?("Tahap "+S.stage+" / 8 · "+st.k):"Selamat datang di KM Arkana")+"</h2><div class='mentor' id='mentor'><div class='mc' id='mc'><img id='mcImg' alt='Kapten, maskot pemandu' src='./mascot/nahkoda-01-sapa.png'></div><div class='bubble' id='bubble' role='status' aria-live='polite'></div></div>";
+  ex.innerHTML="<h3>"+st.n+"</h3><p class='body'>"+st.t+"</p><div class='live' id='live'></div>"+cp+"<div class='nav2'><button class='btn alt' type='button' id='bPrev'>Sebelumnya</button><button class='btn alt' type='button' id='bNext'>Berikutnya</button></div>";
+  [].forEach.call(ex.querySelectorAll(".cps .chip"),function(b){b.onclick=function(){selectComp(b.dataset.c)}});
+  mcCur="";mcTxt="";if(typeof mascotTick==="function")mascotTick();
   $("#bPrev").onclick=function(){S.tourOn=false;$("#tour").checked=false;goStage(Math.max(0,S.stage-1))};
   $("#bNext").onclick=function(){S.tourOn=false;$("#tour").checked=false;goStage(Math.min(8,S.stage+1))};
   updateLive();
@@ -782,7 +1098,7 @@ function updateLive(){var el=$("#live");if(el)el.textContent=STAGES[S.stage].liv
 })();
 
 /* ---------- alarm ---------- */
-function showAlarm(t,info){var a=$("#alarm");a.className="alarm on"+(info?" info":"");a.innerHTML=t}
+function showAlarm(t,info){var a=$("#alarm");a.className="alarm on"+(info==="ok"?" good":(info?" info":""));a.innerHTML=t}
 function hideAlarm(){$("#alarm").className="alarm"}
 
 /* ---------- tombol gangguan ---------- */
@@ -790,7 +1106,7 @@ $("#bAux").addEventListener("click",function(){
   S.mode="aux";S.cmd=S.rud;S.scn="normal";S.bypass=false;$("#scn").value="normal";S.fsm="S0";S.noFlow=0;S.pump=["standby","standby"];
   hideAlarm();$("#faultRow").hidden=true;
   log("<b>Steering darurat aktif</b>: kontrol lokal di ruang kemudi, batas 15°, laju 0,5°/s");
-  showAlarm("Steering darurat (auxiliary) aktif. Batas ±15°, laju 0,5°/s. Kirim ulang perintah.",true);
+  showAlarm("Steering darurat (auxiliary) aktif. Batas ±15°, laju 0,5°/s. Kirim ulang perintah.",true);shout("lega","Fiuh, steering darurat aktif! Batasnya 15° dan lajunya pelan. Kirim ulang perintahnya.",5500);
   $("#cmdMsg").className="msg ok";$("#cmdMsg").textContent="Mode darurat. Maksimal 15°. Coba: stbd 15.";
   setTimeout(hideAlarm,6000);
 });
@@ -800,7 +1116,7 @@ $("#tour").addEventListener("change",function(){S.tourOn=this.checked});
 [].forEach.call(document.querySelectorAll("[data-spd]"),function(b){b.addEventListener("click",function(){S.speed=+b.dataset.spd;[].forEach.call(document.querySelectorAll("[data-spd]"),function(x){x.setAttribute("aria-pressed",String(x===b))})})});
 
 /* ---------- logika FSM + dinamika ---------- */
-function setFsm(k,why){if(S.fsm===k)return;S.fsm=k;log("<b>"+k+"</b> "+FSM_N[k]+(why?" · "+why:""))}
+function setFsm(k,why){if(S.fsm===k)return;S.fsm=k;log("<b>"+k+"</b> "+FSM_N[k]+(why?" · "+why:""));onFsm(k)}
 function step(dt){
   S.time+=dt;
   var rate=S.mode==="aux"?0.5:2.32, lim=S.mode==="aux"?15:35;
@@ -849,13 +1165,14 @@ function ui(){
   ["S0","S1","S2","S3","S4"].forEach(function(k){$("#fs"+k).classList.toggle("on",S.fsm===k)});
   var e=S.cmd-S.rud;
   $("#rCmd").textContent=fmt(S.cmd)+"°";$("#rRud").textContent=fmt(S.rud)+"°";
-  var re=$("#rErr");re.textContent=fmt(e)+"°";re.className=Math.abs(e)>EPS?"hot":"";
+  var re=$("#rErr");re.textContent=fmt(e)+"°";re.className=Math.abs(e)>EPS?"errv":"";
   $("#rRate").textContent=fmt(Math.abs(S.rate),2)+"°/s";$("#rRot").textContent=fmt(S.r,2)+"°/s";
   $("#rMode").textContent=S.mode==="aux"?"DARURAT":"UTAMA";
   var g={S0:"Menunggu perintah. Rudder di "+fmt(S.rud)+"°.",S1:"Perintah diteruskan: validasi batas, daya, dan pompa.",S2:"|e| = "+fmt(Math.abs(e))+"° > ε = 0,5°  →  ram digerakkan",S3:"|e| ≤ ε = 0,5°  →  katup dikunci, rudder ditahan",S4:S.reason||"Gangguan"};
   $("#guard").textContent=g[S.fsm];
   $("#hHdg").textContent=hdgTxt();$("#needle").setAttribute("transform","rotate("+(S.psi%360)+")");
   updateLive();
+  mascotTick();
 }
 
 /* ---------- animasi per frame ---------- */
@@ -929,7 +1246,12 @@ function render(dt,rdt){
   camera.fov=cam.fov;var vw=renderer.domElement.clientWidth,vh=renderer.domElement.clientHeight;
   if(Math.abs(cam.ox)>0.001)camera.setViewOffset(vw,vh,cam.ox*vw,0,vw,vh);else camera.clearViewOffset();
   camera.updateProjectionMatrix();
-  sun.position.set(S.x-70,130,S.z+90);sun.target.position.set(S.x,0,S.z);sun.target.updateMatrixWorld();
+  var under=camera.position.y<WL+0.05;
+  mount.forEach(function(m){m.visible=!under});scene.fog=under?fogSea:fogAir;
+  if(under!==wasUnder){wasUnder=under;skyMat.uniforms.uHorizon.value.set(under?0x0d5878:0xb4d0e0);skyMat.uniforms.uZenith.value.set(under?0x063049:0x0e4c9a)}
+  sky.position.copy(camera.position);seaMat.uniforms.uTime.value=performance.now()/1000;
+  ocean.position.x=Math.round(S.x/40)*40;ocean.position.z=Math.round(S.z/40)*40;
+  sun.position.set(S.x+SUND.x*140,SUND.y*140,S.z+SUND.z*140);sun.target.position.set(S.x,0,S.z);sun.target.updateMatrixWorld();
   renderer.render(scene,camera);
   /* label */
   var ct=$("#ctag");
@@ -952,6 +1274,117 @@ function render(dt,rdt){
     l.el.style.opacity=1;l.el.style.left=((tmpV.x*0.5+0.5)*w)+"px";l.el.style.top=((-tmpV.y*0.5+0.5)*h)+"px";
   });
 }
+
+
+/* ---------- maskot Kapten ---------- */
+var MP={sapa:"01-sapa",kemudi:"02-kemudi",kiri:"03-tunjuk-kiri",kanan:"04-tunjuk-kanan",pikir:"05-berpikir",senang:"06-senang",panik:"07-panik",lega:"08-lega",hormat:"09-hormat",teropong:"10-teropong"};
+var QUIPS=[
+ ["sapa","Ahoy! Aku Kapten Dono. Kirim perintah kemudi, lalu ikuti jalurnya sampai kapal berbelok!"],
+ ["kemudi","Kita mulai di anjungan. Perwira jaga memutar helm dan memberi sudut perintah."],
+ ["pikir","Control unit membandingkan sudut perintah dengan sudut rudder yang sebenarnya. Selisihnya disebut error."],
+ ["kiri","Listrik dulu! Starter menyalakan motor pompa. Lihat kabel yang menyala."],
+ ["teropong","Oli bertekanan mengalir dari pompa ke ram. Ada dua pompa, satu siaga."],
+ ["kiri","Ram yang bertekanan mendorong, ram lawannya mundur. Seperti tarik tambang!"],
+ ["pikir","Crosshead menggeser tiller, lalu rudder stock berputar. Mekanik klasik."],
+ ["kiri","Daun rudder miring, air membentur, dan buritan terdorong ke samping."],
+ ["hormat","Kapal berbelok! Perhatikan jejak air putih di belakangnya."]
+];
+var mcCur="",mcTxt="",mcOver=null,mcImgs={};
+Object.keys(MP).forEach(function(k){var i=new Image();i.src="./mascot/nahkoda-"+MP[k]+".png";mcImgs[k]=i});
+function shout(p,t,ms){mcOver={p:p,t:t,until:performance.now()+ms}}
+function onFsm(k){
+  if(k==="S3"&&S.fsm==="S3"){
+    var aux=S.mode==="aux";
+    shout(aux?"lega":"senang",aux?"Fiuh, steering darurat berhasil! Rudder sampai di "+fmt(S.rud)+"°.":"Mantap! Rudder sudah sampai di sudut perintah. Katup dikunci.",5000);
+    showAlarm("Mantap! Rudder tercapai: "+fmt(S.rud)+"°","ok");setTimeout(function(){if($("#alarm").className.indexOf("good")>=0)hideAlarm()},3500);
+    if(!aux)confetti();
+  }
+}
+function confetti(){
+  var fx=$("#fx"),cols=["#14284B","#2F6DB5","#FF8A1F","#FFB066","#9DB7DE","#FFFFFF"],w=fx.clientWidth,h=fx.clientHeight,i;
+  for(i=0;i<34;i++){var d=document.createElement("i");d.style.left=(w/2-30+Math.random()*60)+"px";d.style.top=(h-120)+"px";
+    d.style.background=cols[i%cols.length];d.style.setProperty("--dx",(-300+Math.random()*600)+"px");d.style.setProperty("--dy",(-120-Math.random()*220)+"px");d.style.setProperty("--rot",(Math.random()*720-360)+"deg");
+    fx.appendChild(d);setTimeout((function(n){return function(){if(n.parentNode)n.parentNode.removeChild(n)}})(d),1500)}
+}
+var progLast=-1;
+function mascotTick(){
+  var now=performance.now(),p,t;
+  if(mcOver&&now<mcOver.until){p=mcOver.p;t=mcOver.t}
+  else{mcOver=null;
+    if(S.fsm==="S4"){p="panik";t="Waduh, rudder tidak mau bergerak! Cek pompa dan katup bypass, atau aktifkan steering darurat."}
+    else{var q=QUIPS[S.stage]||QUIPS[0];p=q[0];t=q[1]}}
+  var mc=$("#mc"),mt=$("#mentor");if(!mc)return;
+  if(mt)mt.className="mentor"+(p==="panik"?" bad":(p==="senang"||p==="lega"?" good":""));
+  if(p!==mcCur){mcCur=p;var im=$("#mcImg");im.src=mcImgs[p].src;
+    mc.className="mc";void mc.offsetWidth;mc.className="mc pop s-"+p;
+    if(p==="panik"||p==="senang"){setTimeout(function(){},0)}}
+  if(t!==mcTxt){mcTxt=t;var b=$("#bubble");b.textContent=t;b.className="bubble";void b.offsetWidth;b.className="bubble pop"}
+  if(S.stage!==progLast){progLast=S.stage;$("#progBar").style.width=Math.max(4,S.stage/8*100)+"%"}
+}
+
+$("#stat h2").addEventListener("click",function(){$("#stat").classList.toggle("min")});
+/* posisi elemen: desktop = bar atas & status di dalam viewport, layar sempit = di panel */
+(function(){var mq=window.matchMedia("(max-width:940px)"),st=$("#stat"),tb=document.querySelector(".topbar"),wrap=document.querySelector(".wrap"),grid=document.querySelector(".grid");
+function place(){if(mq.matches){$("#exBox").parentNode.insertBefore(st,$("#exBox"));wrap.insertBefore(tb,grid)}else{$("#vp").appendChild(st);$("#vp").appendChild(tb)}}
+place();if(mq.addEventListener)mq.addEventListener("change",place);else mq.addListener(place)})();
+
+/* ---------- splash, intro, tutorial ---------- */
+var LOGO='<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="4" y="4" width="112" height="112" rx="30" fill="#14284B"/><g class="wheel"><circle cx="60" cy="60" r="33" fill="none" stroke="#fff" stroke-width="7"/><g stroke="#fff" stroke-width="6" stroke-linecap="round"><line x1="60" y1="17" x2="60" y2="103"/><line x1="17" y1="60" x2="103" y2="60"/><line x1="29.6" y1="29.6" x2="90.4" y2="90.4"/><line x1="90.4" y1="29.6" x2="29.6" y2="90.4"/></g></g><circle cx="60" cy="60" r="13" fill="#FF8A1F"/><circle cx="60" cy="60" r="4.5" fill="#14284B"/></svg>';
+[].forEach.call(document.querySelectorAll(".logoBox"),function(e){e.innerHTML=LOGO});
+var tourBefore=true;
+function setTour(v){S.tourOn=v;$("#tour").checked=v}
+var TUT=[
+ {sel:"#vp",txt:"Ini kapal kita. Seret untuk memutar sudut pandang, gulir untuk zoom, dan klik tanda + untuk melihat keterangan tiap komponen."},
+ {sel:".vp>.topbar,.topbar",txt:"Di sini kamu mengatur tampilan lambung (otomatis, solid, atau tembus), menyalakan Tur otomatis yang pindah tahap sendiri, dan memilih kecepatan simulasi ×0,5, ×1, atau ×2."},
+ {sel:".prog",txt:"Bar ini menunjukkan kita sudah sampai tahap berapa dari 8 tahap: Bridge, Control, Listrik, Hidrolik, Aktuator, Mekanik, Rudder, lalu Kapal."},
+ {sel:"#cmdForm",txt:"Ketik perintah kemudi di sini, misalnya stbd 20 (starboard 20°, belok kanan 20°) atau port 15 (belok kiri 15°), lalu tekan KIRIM."},
+ {sel:"#scn",txt:"Pilih skenario: Normal, Pompa 1 gagal, atau Katup bypass terbuka (kasus CMA CGM Puccini, ATSB, 2025). Coba yang terakhir untuk melihat gangguan."},
+ {sel:"#fsm",txt:"Ini status FSM: S0 siaga, S1 perintah diterima, S2 rudder bergerak, S3 posisi ditahan, S4 gangguan. Yang menyala adalah keadaan sistem sekarang."},
+ {sel:".stat .ro",txt:"Ini kondisi aktual kapal. δc = sudut perintah, δ = sudut rudder sebenarnya, e = selisih keduanya (δc − δ), lalu laju rudder, laju putar kapal, dan mode steering (utama atau darurat)."},
+ {sel:"#exTop",txt:"Di sini aku menjelaskan apa yang terjadi di tiap tahap. Ekspresiku ikut berubah: senang saat berhasil, panik saat ada gangguan!"},
+ {sel:"#exBox .nav2",txt:"Pakai SEBELUMNYA dan BERIKUTNYA untuk pindah tahap sendiri, atau biarkan Tur otomatis berjalan."},
+ {sel:null,txt:"Siap? Coba kirim stbd 20 sekarang, lalu ikuti jalurnya sampai kapal berbelok. Aku temani di sini!"}
+];
+var tutI=0,tutOn=false;
+function imgOf(k){return "./mascot/nahkoda-"+MP[k]+".png"}
+function openIntro(){var it=$("#intro");it.hidden=false;it.classList.remove("out");}
+function closeIntro(){var it=$("#intro");it.classList.add("out");setTimeout(function(){it.hidden=true},520)}
+function tutPlace(i){
+  var st=TUT[i],spot=$("#tSpot"),card=$("#tCard"),W=window.innerWidth,H=window.innerHeight,r=null,el=null;
+  if(st.sel){el=document.querySelector(st.sel);if(el&&el.offsetParent===null&&el!==document.body)el=null}
+  if(el){try{el.scrollIntoView({block:"center",inline:"nearest"})}catch(e){}r=el.getBoundingClientRect()}
+  $("#tCnt").textContent="Tutorial "+(i+1)+" / "+TUT.length;$("#tTxt").textContent=st.txt;
+  $("#tPrev").style.visibility=i?"visible":"hidden";$("#tNext").textContent=i===TUT.length-1?"Selesai":"Lanjut";$("#tDemoRow").hidden=i!==TUT.length-1;
+  var cw=card.offsetWidth,ch=card.offsetHeight,pad=8,pos="none";
+  if(r&&r.width>0){
+    spot.classList.remove("none");spot.style.left=(r.left-pad)+"px";spot.style.top=(r.top-pad)+"px";spot.style.width=(r.width+pad*2)+"px";spot.style.height=(r.height+pad*2)+"px";
+    var cand=[["right",r.right+pad+12,Math.min(Math.max(12,r.top),H-ch-12)],["left",r.left-pad-12-cw,Math.min(Math.max(12,r.top),H-ch-12)],["below",Math.min(Math.max(12,r.left),W-cw-12),r.bottom+pad+12],["above",Math.min(Math.max(12,r.left),W-cw-12),r.top-pad-12-ch]],x=null,y=null,j;
+    for(j=0;j<cand.length;j++){var c=cand[j];if(c[1]>=8&&c[1]+cw<=W-8&&c[2]>=8&&c[2]+ch<=H-8){pos=c[0];x=c[1];y=c[2];break}}
+    if(x===null){pos="over";x=W-cw-14;y=H-ch-14}
+  }else{spot.classList.add("none");x=(W-cw)/2;y=(H-ch)/2}
+  card.style.left=x+"px";card.style.top=y+"px";
+  var pose=i===TUT.length-1?"hormat":(pos==="right"?"kiri":pos==="left"?"kanan":pos==="above"||pos==="below"?"kemudi":"teropong");
+  if(i===0)pose="teropong";
+  $("#tImg").src=imgOf(pose);
+}
+function tutGo(i){tutI=Math.max(0,Math.min(TUT.length-1,i));tutPlace(tutI);setTimeout(function(){tutPlace(tutI)},120)}
+function startTutorial(){
+  tourBefore=S.tourOn;setTour(false);closeIntro();goStage(0);
+  $("#tut").hidden=false;tutOn=true;tutGo(0);setTimeout(function(){$("#tNext").focus()},60);
+}
+function endTutorial(){$("#tut").hidden=true;tutOn=false;goStage(0);setTour(tourBefore)}
+$("#tNext").addEventListener("click",function(){if(tutI>=TUT.length-1)endTutorial();else tutGo(tutI+1)});
+$("#tPrev").addEventListener("click",function(){tutGo(tutI-1)});
+$("#tSkip").addEventListener("click",endTutorial);
+$("#tDemo").addEventListener("click",function(){endTutorial();$("#cmdIn").value="stbd 20";submitCmd()});
+document.addEventListener("keydown",function(e){if(!tutOn)return;if(e.key==="Escape")endTutorial();else if(e.key==="ArrowRight")$("#tNext").click();else if(e.key==="ArrowLeft"&&tutI>0)$("#tPrev").click()});
+window.addEventListener("resize",function(){if(tutOn)tutPlace(tutI)});
+$("#iStart").addEventListener("click",startTutorial);
+$("#iSkip").addEventListener("click",function(){closeIntro();setTour(tourBefore)});
+$("#bHelp").addEventListener("click",startTutorial);
+/* alur pembuka: splash lalu intro */
+tourBefore=S.tourOn;setTour(false);
+setTimeout(function(){var sp=$("#splash");sp.classList.add("out");setTimeout(function(){sp.hidden=true},520);openIntro()},1900);
 
 /* ---------- start ---------- */
 setupGL();
