@@ -41,6 +41,15 @@ body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--f-body);padding-
 .tog input{accent-color:var(--red);width:16px;height:16px}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) 364px;gap:14px;align-items:start}
 @media(max-width:940px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:941px){
+html,body{height:100%;overflow:hidden}
+body{padding:0}
+.wrap{max-width:none;margin:0;height:100vh;height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) 392px;grid-template-rows:auto minmax(0,1fr);gap:0}
+.grid{display:contents}
+.wrap .vp{grid-column:1;grid-row:1/3;height:100%;border-radius:0;box-shadow:none}
+.topbar{grid-column:2;grid-row:1;flex-direction:column;align-items:flex-start;flex-wrap:nowrap;gap:10px;padding:16px 18px 12px;border-bottom:1px solid var(--line)}
+.panel{grid-column:2;grid-row:2;overflow-y:auto;overscroll-behavior:contain;padding:14px 18px 28px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+}
 .vp{position:relative;height:clamp(480px,80vh,840px);border-radius:26px;overflow:hidden;background:var(--scene);box-shadow:var(--shadow);touch-action:none}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
 #gl:active{cursor:grabbing}
