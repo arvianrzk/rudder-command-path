@@ -482,6 +482,40 @@ details.src a{color:var(--blue)}
 <script src="./three.min.js"></script>
 <script src="./gsap.min.js"></script>
 <script>
+/* ==========================================================================
+   PETA KODE — Rudder Command Path (satu file, tanpa server/backend sungguhan)
+   --------------------------------------------------------------------------
+   "Backend" di proyek ini = LOGIKA SIMULASI yang berjalan di browser.
+   Tidak ada API/database. Semua perhitungan ada di JavaScript ini.
+
+   Alur satu frame (±60 kali per detik):
+     frame() -> step(dt)   : MODEL SIMULASI (FSM + fisika rudder + dinamika kapal)
+             -> render(dt) : memindahkan objek 3D sesuai state S (Three.js)
+             -> ui()       : memperbarui angka, chip FSM, teks, maskot
+
+   Alur satu perintah:
+     ketik "stbd 20" -> submitCmd() -> parseCmd() (baca teks -> angka)
+       -> validasi batas 35°/15° -> issue() (mulai S1) -> step() menjalankan S1..S3
+
+   Bagian-bagian file:
+     1. Konstanta & state simulasi  (EPS, K, T, objek S)      <- bagian terpenting
+     2. Parser & penerbit perintah  (parseCmd, submitCmd, issue)
+     3. Mesin keadaan FSM + dinamika (setFsm, step)           <- inti "backend"
+     4. Model 3D kapal & lingkungan (buildShip, buildOcean, ...)
+     5. Kamera, tahap 0-8, pemilihan komponen (goStage, selectComp)
+     6. Render per frame            (render: gerakkan 3D sesuai S)
+     7. Maskot Kapten Dono          (mascotTick, onFsm, confetti)
+     8. Splash, intro, tutorial     (TUT, tutPlace, startTutorial)
+
+   Istilah:
+     δc  = sudut perintah rudder (derajat, + = starboard/kanan, - = port/kiri)
+     δ   = sudut rudder sebenarnya saat ini           (variabel S.rud)
+     e   = error = δc - δ                              (selisih perintah dan aktual)
+     ε   = toleransi error (EPS = 0,5°); bila |e| <= ε rudder dianggap sudah sampai
+     ψ   = heading/haluan kapal (derajat)             (variabel S.psi)
+     r   = laju putar kapal (°/detik)                 (variabel S.r)
+     FSM = finite state machine (mesin keadaan): S0..S4, selalu di satu keadaan
+   ========================================================================== */
 (function(){
 "use strict";
 /* ---------- realisme: konversi warna sRGB ke linear + shader langit dan laut ---------- */
@@ -516,11 +550,48 @@ function sgn(v){var a=Math.abs(v);return (a<0.05?"":(v>0?"stbd ":"port "))+fmt(a
 function pumpTxt(i){var p=S.pump[i];return p==="run"?"jalan":p==="fail"?"GAGAL":"siaga"}
 function hdgTxt(){var h=((S.psi%360)+360)%360;return ("000"+Math.round(h)).slice(-3)+"°"}
 
-/* ---------- state simulasi ---------- */
+/* ========== 1. KONSTANTA & STATE SIMULASI ==========
+   Semua yang "hidup" di simulasi disimpan di satu objek bernama S.
+   Setiap frame, step() mengubah S, lalu render() dan ui() hanya MEMBACA S. */
+
+// Nama tampilan tiap keadaan FSM (dipakai chip S0-S4 dan catatan kejadian)
 var FSM_N={S0:"Standby",S1:"Diterima",S2:"Bergerak",S3:"Tahan",S4:"Gangguan"};
-var EPS=0.5, K=0.12, T=10, SPEED_V=4.5;
-var S={fsm:"S0",cmd:0,rud:0,rate:0,psi:0,r:0,x:0,z:0,mode:"main",scn:"normal",
-  pump:["run","standby"],bypass:false,tS1:0,gateAt:0,failAt:0,failDone:false,chgAt:-1,noFlow:0,stage:0,speed:1,tourOn:true,tourT:0,tourStage:0,reason:"",time:0,pumpSpin:[0,0],gate:false,faultNote:""};
+
+// Konstanta model (bisa kamu ubah untuk eksperimen):
+var EPS=0.5;     // ε: toleransi error rudder (derajat). |e| <= 0,5° dianggap "sudah sampai"
+var K=0.12;      // gain putar kapal: laju putar tujuan r* = K * δ  (°/detik per derajat rudder)
+var T=10;        // konstanta waktu kapal (detik): seberapa lambat kapal menyusul r*
+var SPEED_V=4.5; // kecepatan maju kapal (satuan dunia per detik), dipakai menggerakkan posisi
+
+var S={
+  fsm:"S0",      // keadaan FSM sekarang: "S0".."S4"
+  cmd:0,         // δc: sudut PERINTAH (derajat)
+  rud:0,         // δ : sudut RUDDER AKTUAL (derajat)
+  rate:0,        // laju gerak rudder saat ini (°/detik), + = ke starboard
+  psi:0,         // ψ : heading kapal (derajat)
+  r:0,           // r : laju putar kapal / yaw rate (°/detik)
+  x:0, z:0,      // posisi kapal di dunia 3D (x maju, z ke starboard)
+  mode:"main",   // "main" = steering gear utama (35°, 2,32°/s); "aux" = darurat (15°, 0,5°/s)
+  scn:"normal",  // skenario dipilih: "normal" | "pump1" (pompa 1 trip) | "bypass" (katup bypass terbuka)
+  pump:["run","standby"], // status pompa 1 dan 2: "run" | "standby" | "fail"
+  bypass:false,  // true = katup bypass terbuka: oli kembali ke tangki, tekanan tidak naik
+  tS1:0,         // stopwatch berapa detik sudah berada di S1
+  gateAt:0,      // detik ke-berapa di S1 keputusan "gerak atau tahan" diambil
+  failAt:0,      // detik ke-berapa di S1 pompa 1 trip (skenario pump1)
+  failDone:false,// penanda: trip pompa 1 sudah terjadi (agar hanya sekali)
+  chgAt:-1,      // detik changeover pompa 2 mengambil alih (-1 = tidak ada rencana)
+  noFlow:0,      // stopwatch detik S2 tanpa aliran oli (untuk memicu S4)
+  stage:0,       // tahap tampilan 0-8 (bukan FSM; ini urutan penjelasan Bridge..Kapal)
+  speed:1,       // pengali kecepatan simulasi (0,5 / 1 / 2)
+  tourOn:true,   // true = tur otomatis berpindah tahap sendiri
+  tourT:0,       // stopwatch di tahap tur sekarang
+  tourStage:0,reason:"", // reason: teks penyebab gangguan untuk ditampilkan
+  time:0,        // jam simulasi (detik) untuk stempel waktu catatan
+  pumpSpin:[0,0],// kecepatan putar visual kipas pompa 1 & 2 (hanya animasi)
+  gate:false,faultNote:""
+};
+
+// Lama tinggal (detik) tiap tahap saat tur otomatis; indeks = nomor tahap (0 tidak dipakai)
 var DWELL=[0,2.4,3.0,2.6,3.4,3.2,3.2,3.2];
 
 /* ---------- DOM: stepper, chips, fsm ---------- */
@@ -540,14 +611,22 @@ var fsmEl=$("#fsm");
 function clock(){var t=Math.floor(S.time);return ("0"+Math.floor(t/60)).slice(-2)+":"+("0"+(t%60)).slice(-2)}
 function log(txt){var li=document.createElement("li");li.innerHTML=clock()+" &nbsp;"+txt;var l=$("#log");l.insertBefore(li,l.firstChild);while(l.children.length>40)l.removeChild(l.lastChild)}
 
-/* ---------- parser perintah ---------- */
+/* ========== 2. PARSER & PENERBIT PERINTAH ==========
+   parseCmd : mengubah teks bebas ("stbd 20", "port ten", "hard a-starboard")
+              menjadi angka δc. Mengembalikan {v:angka,label:teks} atau {err:pesan}.
+   Tanda angka: starboard (kanan) = positif, port (kiri) = negatif. */
 function parseCmd(raw){
+  // 1) Normalisasi: huruf kecil, buang simbol derajat/kata "degrees", koma jadi titik desimal
   var s=(raw||"").toLowerCase().replace(/[°º]/g," ").replace(/\bdegrees?\b|\bderajat\b/g," ").replace(/[,]/g,".").trim();
+  // 2) Input kosong -> pesan error
   if(!s)return {err:"Ketik perintah dulu, misalnya stbd 20."};
+  // 3) "midships"/"lurus"/"tengah" -> δc = 0 (rudder lurus)
   if(/mid\s*ships?|amidships|lurus|tengah/.test(s))return {v:0,label:"Midships (0°)"};
+  // 4) Cari sisi: starboard/stbd/kanan -> +1 ; port/kiri -> -1 ; keduanya sekaligus = ambigu
   var side=null;
   if(/starboard|stbd|\bsb\b|kanan|\bs\b/.test(s))side=1;
   if(/\bport\b|\bpt\b|kiri|\bp\b/.test(s)){ if(side===1)return {err:"Sisi ganda terdeteksi. Pilih port atau starboard."}; side=-1;}
+  // 5) Cari sudut: angka di teks; "hard" = sudut maksimum (35° utama, 15° darurat); atau kata bilangan Inggris
   var m=s.match(/(\d+(\.\d+)?)/), deg=null;
   if(/hard/.test(s)) deg=S.mode==="aux"?15:35;
   else if(m) deg=parseFloat(m[1]);
@@ -555,34 +634,55 @@ function parseCmd(raw){
     var words={five:5,ten:10,fifteen:15,twenty:20,"twenty five":25,thirty:30,"thirty five":35};
     for(var w in words){ if(new RegExp("\\b"+w+"\\b").test(s)){deg=words[w]} }
   }
+  // 6) Validasi kelengkapan: sisi dan sudut harus ada
   if(side===null)return {err:"Sebutkan sisinya: port (kiri) atau starboard (kanan)."};
   if(deg===null)return {err:"Sebutkan sudutnya, misalnya stbd 20."};
+  // 7) Hasil: δc bertanda (side * sudut) dan label untuk catatan kejadian
   return {v:side*deg,label:(side>0?"Starboard ":"Port ")+fmt(deg,deg%1?1:0)+"°"};
 }
 
+/* submitCmd: dipanggil saat tombol KIRIM ditekan. Urutan: parse -> tolak bila S4 -> tolak bila
+   melebihi batas mekanis -> bila lolos, panggil issue() untuk memulai FSM. */
 function submitCmd(){
-  var msg=$("#cmdMsg"), p=parseCmd($("#cmdIn").value);
+  var msg=$("#cmdMsg"), p=parseCmd($("#cmdIn").value);   // msg = kotak pesan; p = hasil parse
+  // Teks tidak bisa dipahami -> tampilkan pesan error, maskot bingung, berhenti
   if(p.err){msg.className="msg err";msg.textContent=p.err;shout("pikir",p.err,3800);return}
-  var lim=S.mode==="aux"?15:35;
+  var lim=S.mode==="aux"?15:35;   // batas sudut mekanis: limit switch 35° (utama) / 15° (darurat)
+  // Saat gangguan (S4) perintah baru DITOLAK sampai operator Reset atau aktifkan steering darurat
   if(S.fsm==="S4"){msg.className="msg err";msg.textContent="Sistem dalam gangguan (S4). Reset atau aktifkan steering darurat dulu.";shout("panik","Sistem sedang gangguan (S4). Tekan Reset atau aktifkan steering darurat dulu!",4500);log("<b>Ditolak</b>: sistem S4");return}
+  // Sudut melebihi batas mekanis -> DITOLAK (rudder fisik tidak bisa lebih dari limit switch)
   if(Math.abs(p.v)>lim){msg.className="msg err";msg.textContent="Ditolak: "+fmt(Math.abs(p.v),0)+"° melebihi batas mekanis "+lim+"° ("+(S.mode==="aux"?"steering darurat":"limit switch main gear")+").";log("<b>Ditolak</b>: "+p.label+" di luar ±"+lim+"°");shout("panik","Ups! "+fmt(Math.abs(p.v),0)+"° melebihi batas mekanis "+lim+"°. Coba sudut yang lebih kecil.",4500);return}
+  // Lolos semua validasi: tampilkan konfirmasi hijau lalu terbitkan perintah ke FSM
   msg.className="msg ok";msg.textContent="Perintah dipakai: "+p.label+"  →  δc = "+sgn(p.v);
   issue(p.v,p.label);
 }
 
+/* issue(v,label): "menerbitkan" perintah. Ini titik masuk FSM:
+   S0 -> S1. Semua penghitung di-reset, skenario dibaca dari dropdown. */
 function issue(v,label){
-  S.cmd=v;S.fsm="S1";S.tS1=0;S.gate=false;S.failDone=false;S.chgAt=-1;S.noFlow=0;S.reason="";
-  S.scn=$("#scn").value;
-  S.bypass=(S.scn==="bypass"&&S.mode==="main");
-  S.pump=S.mode==="aux"?["standby","standby"]:["run","standby"];
+  S.cmd=v;            // simpan δc baru
+  S.fsm="S1";         // pindah ke S1 "Diterima"
+  S.tS1=0;S.gate=false;S.failDone=false;S.chgAt=-1;S.noFlow=0;S.reason="";   // reset stopwatch & penanda
+  S.scn=$("#scn").value;                                // baca skenario yang dipilih
+  S.bypass=(S.scn==="bypass"&&S.mode==="main");         // bypass hanya berlaku di steering utama
+  S.pump=S.mode==="aux"?["standby","standby"]:["run","standby"];   // utama: pompa 1 jalan, pompa 2 siaga
   hideAlarm();
   log("<b>S1</b> Perintah diterima: "+label);
   S.tourOn=$("#tour").checked;
-  if(S.tourOn){S.gateAt=DWELL[1]+DWELL[2]+DWELL[3]+DWELL[4];S.failAt=DWELL[1]+DWELL[2]+DWELL[3]+0.4;S.tourT=0;goStage(1);bridgeTurn(v)}
-  else{S.gateAt=3.8;S.failAt=1.0;bridgeTurn(v)}
+  if(S.tourOn){
+    // Tur nyala: keputusan di S1 ditunda sampai tur melewati tahap 1-4 (Bridge..Hidrolik)
+    S.gateAt=DWELL[1]+DWELL[2]+DWELL[3]+DWELL[4];       // saat keputusan "gerak/tahan" (S1 -> S2/S3)
+    S.failAt=DWELL[1]+DWELL[2]+DWELL[3]+0.4;            // saat pompa 1 trip pada skenario pump1
+    S.tourT=0;goStage(1);bridgeTurn(v)                  // mulai tur dari tahap 1 dan putar helm 3D
+  }else{
+    S.gateAt=3.8;S.failAt=1.0;bridgeTurn(v)             // tanpa tur: pakai jeda tetap
+  }
 }
 
-/* ---------- three.js ---------- */
+/* ========== 4. MODEL 3D (Three.js) ==========
+   Three.js menggambar di <canvas>. Koordinat kapal: x = maju, y = atas, z = starboard; 1 satuan = 1,6 m.
+   Garis air (WL) = -3,2. Fungsi build* membuat mesh (bentuk 3D) satu kali saat halaman dibuka;
+   setelah itu render() hanya menggeser/memutarnya. */
 var sun,renderer,scene,camera,ship,ocean,wake,wakeGeo,wakePts=[],stockG,rams={},pumps=[],needle,wheel,gaugeNeedle,arrows={},led={},bypassHandle,pipes={},labels=[],stageMats={},edgeMats=[];
 var pulses=[],glOK=true;
 var cam={px:-112,py:38,pz:132,lx:14,ly:-5,lz:0,mix:0,fov:30,ox:0};
@@ -599,6 +699,7 @@ var CAMS=[
  {px:-120,py:46,pz:-128,lx:14,ly:0,lz:6,mix:1,fov:30}
 ];
 
+// setupGL: membuat renderer WebGL, scene, kamera, dan cahaya. glOK=false bila perangkat tidak mendukung WebGL
 function setupGL(){
   var canvas=$("#gl");
   try{renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true})}catch(e){glOK=false;$("#nogl").style.display="flex";return}
@@ -657,6 +758,7 @@ function link(a,b,r,mat){var A=new THREE.Vector3(a[0],a[1],a[2]),B=new THREE.Vec
 function plainMat(color,op){return new THREE.MeshStandardMaterial({color:color,roughness:0.9,metalness:0,transparent:op!==undefined&&op<1,opacity:op===undefined?1:op})}
 function A(geo,color,x,y,z,parent){var m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:color,roughness:0.9,metalness:0,transparent:true,opacity:1}));m.position.set(x,y,z);(parent||accGroup).add(m);accMats.push(m.material);return m}
 
+// buildHull: lambung dibangun dari penampang melintang di posisi XS (halfPts/ringPts) lalu dijahit menjadi permukaan
 function buildHull(){
   var NAVY=new THREE.Color(0x16294D),RED=new THREE.Color(0xE8731A),pos=[],col=[],idx=[],N=13,i,k;
   XS.forEach(function(x){ringPts(x).forEach(function(r){pos.push(r[0],r[1],r[2]);var c=r[3]?RED:NAVY;col.push(c.r,c.g,c.b)})});
@@ -745,6 +847,7 @@ function buildEngineRoom(){
   R("prop",propG);
 }
 
+// buildShip: merakit semua komponen steering gear (helm, kabel, pompa, ram, tiller, stock, daun rudder, propeler) + lambung; tiap komponen didaftarkan lewat R(id,obj) agar bisa dipilih/disorot
 function buildShip(){
   var i;
   buildHull();buildSuper();buildCargo();buildEngineRoom();
@@ -831,6 +934,7 @@ function tube(c,color,stage){var m=new THREE.Mesh(new THREE.TubeGeometry(c,30,0.
 function addLabel(stage,text,x,y,z){var el=document.createElement("div");el.className="tag";el.textContent=text;$("#tags").appendChild(el);labels.push({stage:stage,el:el,p:new THREE.Vector3(x,y,z)})}
 
 var wasUnder=false,fogAir,fogSea,sky,mount=[],seaMat,skyMat,envTex;
+// buildSky/buildMountains/buildOcean: langit (shader gradien), gunung berlapis, dan laut (shader gelombang + pantulan Fresnel + kilau matahari)
 function buildSky(){
   skyMat=new THREE.ShaderMaterial({uniforms:skyUniforms(),side:THREE.BackSide,depthWrite:false,fog:false,
     vertexShader:"varying vec3 vP;void main(){vP=(modelMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.0);}",
@@ -918,6 +1022,7 @@ function resize(){
 var tweenCam=null;
 /* ---------- katalog komponen ---------- */
 var G1="Anjungan dan kontrol",G2="Kelistrikan dan hidrolik",G3="Aktuator dan kemudi",G4="Propulsi",G5="Struktur dan RoRo",G6="Perlengkapan dek";
+// CAT: katalog komponen (nama, fungsi, bahan, keterangan) yang tampil di kartu info saat komponen diklik
 var CAT={
  helm:{g:G1,n:"Helm (pengendali kemudi)",f:"Alat perwira jaga memberi perintah sudut rudder δc, berupa roda, tuas follow-up, atau autopilot.",t:"Tahap 1: perintah dimulai di sini.",dir:[-0.8,0.45,0.8]},
  rai:{g:G1,n:"Rudder angle indicator",f:"Menampilkan sudut rudder aktual δ di anjungan, supaya perwira jaga dapat membandingkannya dengan perintah.",t:"Nilainya berasal dari transmitter di rudder stock (umpan balik).",dir:[-0.8,0.2,0.6]},
@@ -1036,6 +1141,7 @@ function buildDrawer(){
 function toggleDrawer(on){var dr=$("#drawer");if(on===undefined)on=dr.hidden;dr.hidden=!on;$("#bComp").setAttribute("aria-expanded",String(on))}
 function effVisible(o){while(o){if(!o.visible)return false;o=o.parent}return true}
 var ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+// doPick: klik di kanvas -> sinar (raycaster) dari kamera menembus scene -> komponen pertama yang kena dipilih (selectComp)
 function doPick(e){
   var cv=$("#gl"),r=cv.getBoundingClientRect();
   ndc.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
@@ -1045,6 +1151,9 @@ function doPick(e){
 }
 
 /* ---------- kamera & tahap ---------- */
+/* ========== 5. TAHAP 0-8 & INTERAKSI ==========
+   goStage(n): pindah ke tahap n. Efek: terbang kamera ke CAMS[n], atur mode lambung (solid/tembus),
+   sorot komponen STAGE_COMP[n], tulis ulang panel penjelasan (renderExplain), ubah pose maskot. */
 function goStage(n){
   clearSel();
   S.stage=n;
@@ -1072,6 +1181,7 @@ function firePulse(key,slot,color){
 }
 function bridgeTurn(v){if(!wheel)return;gsap.to(wheel.rotation,{duration:1.4,x:v*5*D2R,ease:"power2.inOut"})}
 
+// renderExplain: menulis judul tahap, maskot, teks penjelasan (STAGES[n].t), baris langsung (live), dan chip komponen ke panel kanan
 function renderExplain(){
   var st=STAGES[S.stage],ex=$("#explain"),top=$("#exTop");
   var ids=STAGE_COMP[S.stage]||[],cp="";
@@ -1102,6 +1212,7 @@ function showAlarm(t,info){var a=$("#alarm");a.className="alarm on"+(info==="ok"
 function hideAlarm(){$("#alarm").className="alarm"}
 
 /* ---------- tombol gangguan ---------- */
+// "Steering darurat": pindah ke mode aux (batas 15°, laju 0,5°/s), hapus gangguan, kembali ke S0
 $("#bAux").addEventListener("click",function(){
   S.mode="aux";S.cmd=S.rud;S.scn="normal";S.bypass=false;$("#scn").value="normal";S.fsm="S0";S.noFlow=0;S.pump=["standby","standby"];
   hideAlarm();$("#faultRow").hidden=true;
@@ -1110,33 +1221,58 @@ $("#bAux").addEventListener("click",function(){
   $("#cmdMsg").className="msg ok";$("#cmdMsg").textContent="Mode darurat. Maksimal 15°. Coba: stbd 15.";
   setTimeout(hideAlarm,6000);
 });
+// "Reset": kembali ke S0 dan samakan perintah dengan posisi rudder sekarang (tidak ada gerakan susulan)
 $("#bReset").addEventListener("click",function(){S.fsm="S0";S.noFlow=0;hideAlarm();$("#faultRow").hidden=true;log("<b>S0</b> Reset operator");S.cmd=S.rud});
 $("#cmdForm").addEventListener("submit",function(e){e.preventDefault();submitCmd()});
 $("#tour").addEventListener("change",function(){S.tourOn=this.checked});
 [].forEach.call(document.querySelectorAll("[data-spd]"),function(b){b.addEventListener("click",function(){S.speed=+b.dataset.spd;[].forEach.call(document.querySelectorAll("[data-spd]"),function(x){x.setAttribute("aria-pressed",String(x===b))})})});
 
-/* ---------- logika FSM + dinamika ---------- */
+/* ========== 3. MESIN KEADAAN (FSM) + DINAMIKA — INTI "BACKEND" ==========
+   Diagram keadaan:
+     S0 Standby   --(perintah diterima, issue())-->            S1 Diterima
+     S1 Diterima  --(|e| <= ε setelah jeda)-->                 S3 Tahan   (tidak perlu gerak)
+     S1 Diterima  --(|e| >  ε setelah jeda)-->                 S2 Bergerak
+     S2 Bergerak  --(|e| <= ε, rudder sampai)-->               S3 Tahan   (katup dikunci)
+     S2 Bergerak  --(tidak ada aliran oli >= 3,5 detik)-->     S4 Gangguan
+     S4 Gangguan  --(tombol Reset)-->                          S0
+     S4 Gangguan  --(tombol Steering darurat)-->               S0 (mode aux, 15°, 0,5°/s)
+   Syarat pindah dicek di dalam step() di bawah. */
+
+// setFsm: pindah keadaan hanya bila berbeda; tulis ke catatan kejadian; beri tahu maskot (onFsm)
 function setFsm(k,why){if(S.fsm===k)return;S.fsm=k;log("<b>"+k+"</b> "+FSM_N[k]+(why?" · "+why:""));onFsm(k)}
+
+/* step(dt): memajukan simulasi sebesar dt detik. Dipanggil sekali per frame dari frame().
+   dt sudah dikali pengali kecepatan (0,5 / 1 / 2) sehingga simulasi bisa diperlambat/dipercepat. */
 function step(dt){
-  S.time+=dt;
-  var rate=S.mode==="aux"?0.5:2.32, lim=S.mode==="aux"?15:35;
-  var e=S.cmd-S.rud;
-  /* tur */
+  S.time+=dt;                                            // jam simulasi bertambah
+  var rate=S.mode==="aux"?0.5:2.32, lim=S.mode==="aux"?15:35;   // laju maks rudder (°/s): utama 2,32 ; darurat 0,5
+  var e=S.cmd-S.rud;                                     // e = δc − δ (error terhadap perintah)
+  /* --- tur otomatis: setiap DWELL[tahap] detik naik ke tahap berikutnya (hanya penjelasan, tidak memengaruhi fisika) --- */
   if(S.tourOn&&S.fsm!=="S0"&&S.stage>=1&&S.stage<8){S.tourT+=dt;if(S.tourT>=DWELL[S.stage]){S.tourT=0;goStage(S.stage+1)}}
+  /* --- keadaan S1: perintah diterima, sistem memvalidasi daya & pompa --- */
   if(S.fsm==="S1"){
-    S.tS1+=dt;
+    S.tS1+=dt;                                           // stopwatch lama di S1
+    // Skenario "pompa 1 gagal": pada detik failAt pompa 1 trip (overload), changeover ke pompa 2 dijadwalkan 1,4 s kemudian
     if(S.scn==="pump1"&&S.mode==="main"&&!S.failDone&&S.tS1>=S.failAt){S.failDone=true;S.pump[0]="fail";S.chgAt=S.tS1+1.4;log("<b>ALARM</b> Pompa 1 trip (overload)");showAlarm("Pompa 1 trip. Menunggu changeover ke pompa 2…");}
+    // Saat waktu changeover tiba: pompa 2 jalan (sistem redundan mengambil alih)
     if(S.chgAt>0&&S.tS1>=S.chgAt){S.chgAt=-1;S.pump[1]="run";log("Changeover: pompa 2 jalan");showAlarm("Pompa 2 mengambil alih. Perintah dilanjutkan.",true);setTimeout(hideAlarm,3500)}
+    // GERBANG KEPUTUSAN S1: setelah jeda gateAt dan tidak sedang changeover
+    //   |e| <= ε  -> S3 (rudder sudah di posisi, tidak perlu bergerak)
+    //   |e| >  ε  -> S2 (ram digerakkan)
     if(S.tS1>=S.gateAt&&S.chgAt<0){
       if(Math.abs(e)<=EPS){setFsm("S3","|e| ≤ ε, tidak perlu gerak")}
       else setFsm("S2","|e| = "+fmt(Math.abs(e))+"° > ε");
       S.noFlow=0;
     }
   }
+  /* --- ADA ALIRAN OLI? Ada bila mode darurat (pompa tangan), atau minimal satu pompa jalan DAN bypass tertutup --- */
   var flow=S.mode==="aux"||((S.pump[0]==="run"||S.pump[1]==="run")&&!S.bypass);
-  S.rate=0;
+  S.rate=0;                                              // anggap rudder diam; dihitung ulang di S2 bila bergerak
+  /* --- keadaan S2: rudder bergerak menuju δc --- */
   if(S.fsm==="S2"){
     if(!flow){
+      // Tidak ada tekanan: ram tidak bergerak. Setelah 3,5 detik tanpa aliran -> S4 Gangguan
+      // (pola kasus CMA CGM Puccini: pompa jalan tetapi bypass terbuka)
       S.noFlow+=dt;
       if(S.noFlow>=3.5){
         setFsm("S4","ram tidak bergerak");
@@ -1145,14 +1281,25 @@ function step(dt){
         $("#faultRow").hidden=false;log("<b>ALARM</b> "+S.reason);
       }
     }else{
-      var d=Math.min(Math.abs(e),rate*dt);S.rud+=Math.sign(e)*d;S.rate=Math.sign(e)*d/dt;
+      // Ada aliran: rudder bergerak menuju δc dengan laju tetap `rate` (°/s).
+      var d=Math.min(Math.abs(e),rate*dt);   // jarak yang ditempuh frame ini, tidak boleh melewati δc (overshoot)
+      S.rud+=Math.sign(e)*d;                 // geser δ ke arah δc (tanda e menentukan arah)
+      S.rate=Math.sign(e)*d/dt;              // simpan laju aktual untuk tampilan "Laju rudder"
+      // Bila error sudah masuk toleransi ε -> S3: katup dikunci, rudder ditahan
       if(Math.abs(S.cmd-S.rud)<=EPS){setFsm("S3","|e| ≤ ε = 0,5°, katup dikunci")}
     }
   }
-  /* kapal */
+  /* --- DINAMIKA KAPAL (selalu berjalan, di semua keadaan FSM) ---
+     Model orde-1: laju putar r mengejar nilai tujuan r* = K·δ dengan konstanta waktu T.
+       r_baru = r + (r* − r)·(dt/T)       -> kapal tidak langsung berputar, ada "kelembaman"
+       ψ_baru = ψ + r·dt                  -> heading berubah sebesar laju putar × waktu
+     Posisi: maju sepanjang arah ψ dengan kecepatan SPEED_V. */
   var tgt=K*S.rud;S.r+=(tgt-S.r)*(dt/T);S.psi+=S.r*dt;
-  var a=S.psi*D2R;S.x+=SPEED_V*Math.cos(a)*dt;S.z+=SPEED_V*Math.sin(a)*dt;
-  /* putaran pompa */
+  var a=S.psi*D2R;S.x+=SPEED_V*Math.cos(a)*dt;S.z+=SPEED_V*Math.sin(a)*dt;   // D2R = derajat -> radian
+  /* --- PUTARAN POMPA (hanya animasi visual kipas, tidak memengaruhi fisika) ---
+     on   = pompa dianggap bekerja (S2, atau S1 setelah jeda)
+     idle = putaran pelan bila hanya hidup tetapi tidak dibebani
+     Kecepatan putar mendekati target dengan penghalusan (low-pass) agar tidak melonjak. */
   for(var i=0;i<2;i++){
     var on=(S.pump[i]==="run")&&((S.fsm==="S2")||(S.fsm==="S1"&&S.tS1>(S.tourOn?DWELL[1]+DWELL[2]:1)));
     var idle=(S.pump[i]==="run"&&S.fsm!=="S4"&&!on)?0.15:0;
@@ -1161,6 +1308,7 @@ function step(dt){
   }
 }
 
+/* ui(): MEMBACA state S lalu menulis ke layar (chip FSM, 6 kotak kondisi aktual, kompas, maskot). Tidak mengubah S. */
 function ui(){
   ["S0","S1","S2","S3","S4"].forEach(function(k){$("#fs"+k).classList.toggle("on",S.fsm===k)});
   var e=S.cmd-S.rud;
@@ -1175,7 +1323,10 @@ function ui(){
   mascotTick();
 }
 
-/* ---------- animasi per frame ---------- */
+/* ========== 6. LOOP ANIMASI PER FRAME ==========
+   frame() dipanggil browser ±60×/detik lewat requestAnimationFrame.
+   dt dibatasi 0,05 s agar simulasi tidak "melompat" bila tab sempat tertahan.
+   sdt = dt × pengali kecepatan: simulasi dipercepat/diperlambat, animasi kipas/radar tetap pakai dt asli. */
 var last=0,fbT=0,tmpV=new THREE.Vector3();
 function frame(ts){
   requestAnimationFrame(frame);
@@ -1185,14 +1336,17 @@ function frame(ts){
   if(glOK)render(sdt,dt);
   ui();
 }
+/* render(): memindahkan objek 3D sesuai state S. TIDAK menghitung logika; hanya "menggambar" hasil step(). */
 function render(dt,rdt){
-  /* kapal */
+  /* kapal: posisi (S.x,S.z) dan haluan (S.psi); lautan digeser mengikuti agar tak pernah terlihat tepi */
   ship.position.set(S.x,0,S.z);ship.rotation.y=-S.psi*D2R;ship.updateMatrixWorld(true);
   ocean.position.x=Math.round(S.x/10)*10;ocean.position.z=Math.round(S.z/10)*10;
+  // Jejak air: titik di buritan disimpan tiap ±0,9 satuan, maksimum 590 titik, lalu digambar sebagai garis
   /* jejak */
   var sp=ship.localToWorld(new THREE.Vector3(-26,WL,0));
   if(!wakePts.length||wakePts[wakePts.length-1].distanceTo(sp)>0.9){wakePts.push(sp);if(wakePts.length>590)wakePts.shift();
     var pa=wakeGeo.attributes.position.array;for(var i=0;i<wakePts.length;i++){pa[i*3]=wakePts[i].x;pa[i*3+1]=wakePts[i].y;pa[i*3+2]=wakePts[i].z}wakeGeo.attributes.position.needsUpdate=true;wakeGeo.setDrawRange(0,wakePts.length)}
+  // Sudut komponen: stock/tiller berputar sebesar δ; jarum indikator di anjungan = 2×δ; crosshead & rod ram bergeser sesuai geometri
   /* sudut komponen */
   stockG.rotation.y=S.rud*D2R;
   gaugeNeedle.rotation.x=S.rud*2*D2R;
@@ -1202,6 +1356,7 @@ function render(dt,rdt){
   var tipS=zEnd+0.55,tipP=zEnd-0.55,lenS=Math.max(0.05,2.0-tipS),lenP=Math.max(0.05,tipP+2.0);
   ss.rod.scale.z=lenS;ss.rod.position.z=2.0-lenS/2;
   ps.rod.scale.z=lenP;ps.rod.position.z=-2.0+lenP/2;
+  // Tekanan: ram yang bertekanan (mv = rudder sedang bergerak & ada aliran) diwarnai merah; e>0 = sisi starboard, e<0 = sisi port
   /* tekanan */
   var e=S.cmd-S.rud,mv=S.fsm==="S2"&&!S.bypass&&(S.pump[0]==="run"||S.pump[1]==="run");
   var pressS=mv&&e>0,pressP=mv&&e<0;
@@ -1214,6 +1369,7 @@ function render(dt,rdt){
   if(arrows.rud.visible){arrows.rud.setDirection(new THREE.Vector3(0,0,S.rud>0?-1:1));arrows.rud.position.set(-24.2,-6.2,S.rud>0?0.6:-0.6);arrows.rud.setLength(fz,0.7,0.5)}
   applyShell();
   propG.rotation.x+=dt*5;radarG.rotation.y+=rdt*1.6;
+  // Pompa & lampu: hijau = jalan, merah = gagal, abu = siaga; handle bypass berputar 90° dan merah saat terbuka
   /* pompa */
   pumps.forEach(function(p,i){p.rot.rotation.x+=S.pumpSpin[i]*dt;var st=S.pump[i];p.lamp.material.color.set(st==="run"?0x3ccb8a:st==="fail"?0xff4a40:0x6b7a8c)});
   led.st1.material.color.set(S.pump[0]==="run"?0x3ccb8a:S.pump[0]==="fail"?0xff4a40:0x6b7a8c);
@@ -1221,6 +1377,7 @@ function render(dt,rdt){
   led.ctl.material.color.set(S.fsm==="S4"?0xff4a40:S.fsm==="S2"?0xff9a3c:0x3ccb8a);
   bypassHandle.rotation.y+=((S.bypass?Math.PI/2:0)-bypassHandle.rotation.y)*Math.min(1,dt*4);
   bypassHandle.userData.mesh.material.color.set(S.bypass?0xff4a40:0x3ccb8a);
+  // Aliran oli di pipa: A/B = keluaran pompa 1/2, C/D = ke ram starboard/port (arah ditentukan tanda e), E = jalur bypass ke tangki
   /* aliran oli */
   var fl=(S.pump[0]==="run"||S.pump[1]==="run")&&S.fsm!=="S4"&&S.fsm!=="S0"&&S.fsm!=="S3"&&(S.fsm==="S2"||S.stage>=4||!S.tourOn);
   var pr={A:S.pump[0]==="run"&&fl?1:0,B:S.pump[1]==="run"&&fl?1:0,C:0,D:0,E:0};
@@ -1233,8 +1390,10 @@ function render(dt,rdt){
       if(d!==0){q.t+=d*dt*0.35;q.t-=Math.floor(q.t);q.m.position.copy(p.curve.getPoint(q.t))}
     });
   });
+  // Umpan balik: tiap 1,6 detik di S2, denyut sinyal dari transmitter di rudder stock menuju unit kontrol
   /* umpan balik */
   if(S.fsm==="S2"){fbT+=rdt;if(fbT>1.6){fbT=0;firePulse("fb",2,0x2aa7e0)}}
+  // Kamera: posisi/target dihitung di dua kerangka (mengikuti kapal vs diam di dunia) lalu dicampur dengan cam.mix; orbit.yaw/pitch/zoom dari mouse
   /* kamera */
   var pS=ship.localToWorld(new THREE.Vector3(cam.px,cam.py,cam.pz)),lS=ship.localToWorld(new THREE.Vector3(cam.lx,cam.ly,cam.lz));
   var pW=new THREE.Vector3(S.x+cam.px,cam.py,S.z+cam.pz),lW=new THREE.Vector3(S.x+cam.lx,cam.ly,S.z+cam.lz);
@@ -1253,6 +1412,7 @@ function render(dt,rdt){
   ocean.position.x=Math.round(S.x/40)*40;ocean.position.z=Math.round(S.z/40)*40;
   sun.position.set(S.x+SUND.x*140,SUND.y*140,S.z+SUND.z*140);sun.target.position.set(S.x,0,S.z);sun.target.updateMatrixWorld();
   renderer.render(scene,camera);
+  // Label HTML: titik 3D diproyeksikan ke koordinat layar (x,y) lalu elemen HTML digeser ke sana
   /* label */
   var ct=$("#ctag");
   if(selId){tmpV.copy(selTop);ship.localToWorld(tmpV);tmpV.project(camera);var cw=renderer.domElement.clientWidth,ch=renderer.domElement.clientHeight;
@@ -1292,6 +1452,7 @@ var QUIPS=[
 var mcCur="",mcTxt="",mcOver=null,mcImgs={};
 Object.keys(MP).forEach(function(k){var i=new Image();i.src="./mascot/nahkoda-"+MP[k]+".png";mcImgs[k]=i});
 function shout(p,t,ms){mcOver={p:p,t:t,until:performance.now()+ms}}
+// onFsm: reaksi maskot saat FSM berpindah: S3 = senang + konfeti, S4 = panik
 function onFsm(k){
   if(k==="S3"&&S.fsm==="S3"){
     var aux=S.mode==="aux";
@@ -1307,6 +1468,7 @@ function confetti(){
     fx.appendChild(d);setTimeout((function(n){return function(){if(n.parentNode)n.parentNode.removeChild(n)}})(d),1500)}
 }
 var progLast=-1;
+// mascotTick: dipanggil tiap frame dari ui(); memilih pose & kalimat maskot sesuai tahap/FSM, dan memperbarui bar progres tahap
 function mascotTick(){
   var now=performance.now(),p,t;
   if(mcOver&&now<mcOver.until){p=mcOver.p;t=mcOver.t}
@@ -1349,6 +1511,7 @@ var tutI=0,tutOn=false;
 function imgOf(k){return "./mascot/nahkoda-"+MP[k]+".png"}
 function openIntro(){var it=$("#intro");it.hidden=false;it.classList.remove("out");}
 function closeIntro(){var it=$("#intro");it.classList.add("out");setTimeout(function(){it.hidden=true},520)}
+// tutPlace: menaruh lubang sorotan di atas elemen target langkah i (getBoundingClientRect) dan memilih posisi kartu yang muat di layar
 function tutPlace(i){
   var st=TUT[i],spot=$("#tSpot"),card=$("#tCard"),W=window.innerWidth,H=window.innerHeight,r=null,el=null;
   if(st.sel){el=document.querySelector(st.sel);if(el&&el.offsetParent===null&&el!==document.body)el=null}
@@ -1368,6 +1531,7 @@ function tutPlace(i){
   $("#tImg").src=imgOf(pose);
 }
 function tutGo(i){tutI=Math.max(0,Math.min(TUT.length-1,i));tutPlace(tutI);setTimeout(function(){tutPlace(tutI)},120)}
+// startTutorial: matikan tur otomatis sementara, kembali ke tahap 0, buka overlay tutorial langkah pertama
 function startTutorial(){
   tourBefore=S.tourOn;setTour(false);closeIntro();goStage(0);
   $("#tut").hidden=false;tutOn=true;tutGo(0);setTimeout(function(){$("#tNext").focus()},60);
